@@ -15,10 +15,10 @@ un altro chatbot si cambiano il nome e l'indirizzo.
 
 ## Cosa serve prima
 
-1. **Un VPS Linux con Docker e il plugin compose.** Si verifica con:
+1. **Un VPS Linux con Docker, il plugin compose e git.** Si verifica con:
 
    ```bash
-   docker compose version
+   docker compose version && git --version
    ```
 
 2. **Nginx Proxy Manager già acceso**, in Docker, sullo stesso VPS.
@@ -27,37 +27,27 @@ un altro chatbot si cambiano il nome e l'indirizzo.
 4. **Un po' di spazio.** L'immagine pesa qualche centinaio di MB. Ogni
    chatbot tiene nella sua cartella il pack e le conversazioni: pochi MB al
    mese.
-5. **Sul Mac**, la cartella di knobot e quella del pack, con la wiki già
-   distillata.
+5. **Sul tuo computer**, una copia di knobot e la cartella del pack, con la
+   wiki già distillata.
 
-## 1. Sul Mac: i due archivi
+## 1. Sul tuo computer: l'archivio del pack
 
-Dalla cartella di knobot.
-
-Il codice, alla versione committata:
-
-```bash
-git archive --format=tar.gz -o knobot.tar.gz HEAD
-```
-
-Il pack, con la wiki, le sorgenti e i file di stato. Il comando controlla
-prima che il pack sia in forma:
+Il motore è pubblico, su GitHub; il pack no, ed è giusto così: è tuo. Lo si
+porta sul server come archivio, con la wiki, le sorgenti e i file di stato.
+Dalla cartella di knobot:
 
 ```bash
 .venv/bin/python -m backend.app.pack archivio ../pack-perlconsulting
 ```
 
-Ne escono `knobot.tar.gz` e `pack-perlconsulting.zip`. Il primo va sul
-server; il secondo si carica dal browser, al passo 5.
-
-```bash
-scp knobot.tar.gz utente@vps:~/
-```
+Il comando controlla prima che il pack sia in forma. Ne esce
+`pack-perlconsulting.zip`, che si carica dal browser, al passo 6: non serve
+copiarlo sul server.
 
 ## 2. Sul VPS: il codice e la cartella dati
 
 ```bash
-mkdir -p ~/knobot && tar -xzf ~/knobot.tar.gz -C ~/knobot
+git clone https://github.com/rmpugliese/knobot.git ~/knobot
 ```
 
 ```bash
@@ -218,21 +208,21 @@ dove girano i modelli.
 
 ## Aggiornare
 
-**Il motore.** Sul Mac un archivio nuovo, come al passo 1, copiato con
-`scp`. Poi, sul VPS:
+**Il motore.** Sul VPS:
 
 ```bash
-tar -xzf ~/knobot.tar.gz -C ~/knobot
+cd ~/knobot && git pull
 ```
 
 ```bash
 cd ~/knobot/deploy && docker compose up -d --build
 ```
 
-La cartella dati non si tocca: configurazione, pack e conversazioni restano.
+La cartella dati non si tocca: configurazione, pack e conversazioni restano,
+e il `.gitignore` la tiene fuori da git.
 
 **Il pack.** Dal cruscotto, pagina **Chatbot**, riquadro «Il pack intero»:
-- «Importa un pack» carica un archivio nuovo preparato sul Mac;
+- «Importa un pack» carica un archivio nuovo preparato sul tuo computer;
 - il pack di prima resta in `pack-precedente.zip`, nella cartella dati.
 
 L'importazione prende il posto anche delle modifiche fatte dal cruscotto del
@@ -295,6 +285,6 @@ Poi:
 
 Ogni chatbot è un contenitore suo: se uno si blocca, gli altri rispondono.
 
-**Server MCP del pack.** Un server `stdio` dichiarato con un percorso del Mac
+**Server MCP del pack.** Un server `stdio` dichiarato con un percorso del tuo computer
 non gira nel contenitore. Quelli raggiungibili in rete (`sse`, `http`) sì,
 con la loro chiave scritta dalla pagina Strumenti.
