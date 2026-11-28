@@ -1,0 +1,31 @@
+{
+  "//": "Origine delle sorgenti grezze. Il sito non esiste: le sorgenti di questo pack sono scritte a mano e non si sincronizzano.",
+  "site": "https://www.apicoltori.test",
+  "output_dir": "wiki/sources",
+  "other_language_markers": [
+    "/en/"
+  ],
+  "types": {
+    "posts": "articolo",
+    "pages": "pagina"
+  },
+  "exclude_slugs": [],
+  "nature_by_title": {
+    "novit.* dall'apiario": "notiziario"
+  },
+  "nature_by_type": {
+    "pages": "istituzionale"
+  },
+  "nature_by_category": {
+    "Storie di apicoltori": "testimonianza",
+    "Prodotti": "divulgativo"
+  },
+  "default_nature": "divulgativo",
+  "noise_selectors": [
+    "script",
+    "style",
+    "nav",
+    "form",
+    "footer"
+  ]
+}

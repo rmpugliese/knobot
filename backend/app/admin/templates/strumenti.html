@@ -1,0 +1,226 @@
+{% extends "base.html" %}
+{% set sezione = "strumenti" %}
+{% block titolo %}Strumenti{% endblock %}
+{% macro campi_server(s, b) %}
+  {% set ns = s.nome if s else (b.nome if b else "") %}
+  <input type="hidden" name="originale" value="{{ s.nome if s else (b.originale if b else '') }}">
+  <label>Nome <input name="nome" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" value="{{ ns }}" placeholder="per esempio registro"></label>
+  <label>Trasporto
+    <select name="trasporto">
+      {% for t in trasporti %}<option value="{{ t }}" {% if (s and s.tipo == t) or (b and b.trasporto == t) %}selected{% endif %}>{{ t }}</option>{% endfor %}
+    </select>
+  </label>
+  <label>Indirizzo <input name="url" type="url" required value="{{ s.url if s else (b.url if b else '') }}" placeholder="https://…/sse"></label>
+  <label>Che cosa offre <input name="descrizione" value="{{ s.descrizione if s else (b.descrizione if b else '') }}" placeholder="una riga, per chi legge questa pagina"></label>
+  <label>Come lo nomina il motore parlando al modello <input name="chi_risponde" value="{{ s.chi_risponde if s else (b.chi_risponde if b else '') }}" placeholder="il registro delle sperimentazioni"></label>
+  <fieldset class="intestazioni">
+    <legend>Intestazioni <span class="nota">un valore scritto qui è un segreto: va nel .env e non si rilegge; vuoto, resta quello di prima</span></legend>
+    {% for nome, valore in (s.intestazioni.items() if s else []) %}
+    <div class="intestazione">
+      <input name="intestazione_nome" value="{{ nome }}" aria-label="Nome dell'intestazione">
+      <input name="intestazione_valore" type="password" autocomplete="off" placeholder="{{ valore if '${' in valore else 'salvata' }}" aria-label="Valore di {{ nome }}">
+    </div>
+    {% endfor %}
+    <div class="intestazione">
+      <input name="intestazione_nome" placeholder="Authorization" aria-label="Nome di una nuova intestazione">
+      <input name="intestazione_valore" type="password" autocomplete="off" placeholder="Bearer …" aria-label="Valore della nuova intestazione">
+    </div>
+  </fieldset>
+  <div class="azioni profilo-azioni">
+    <button type="submit">Salva</button>
+    <button type="button" class="secondario prova-server">Prova il collegamento</button>
+  </div>
+  <div class="esito-prova nota" aria-live="polite"></div>
+{% endmacro %}
+{% macro campi_email(s) %}
+  <input type="hidden" name="originale" value="{{ s.nome if s else '' }}">
+  <label>Nome dello strumento <input name="nome" required pattern="[a-z0-9][a-z0-9_\-]{0,39}" value="{{ s.nome if s else 'posta' }}"></label>
+  <label>A chi arrivano i messaggi <input name="destinatario" type="email" required value="{{ s.destinatario if s else '' }}" placeholder="segreteria@…"></label>
+  <label>Davanti all'oggetto <input name="oggetto_prefisso" value="{{ s.prefisso if s else '' }}" placeholder="[chatbot]"></label>
+  <label>L'informativa, accanto al consenso <span class="nota">a cosa servono nome ed email e chi li legge</span>
+    <textarea name="informativa" rows="3" required>{{ s.informativa if s else '' }}</textarea></label>
+  {% if not s %}
+  <label>Quando proporla <span class="nota">si cambia poi nella scheda; una situazione per paragrafo</span>
+    <textarea name="quando" rows="3">{{ quando_email }}</textarea></label>
+  {% endif %}
+  <fieldset class="campi-email">
+    <legend>I campi del modulo</legend>
+    <p class="nota">Ci sono sempre: {{ minimi | join(", ") }}. Qui sotto quelli in più, nell'ordine in cui si vedono, prima del consenso.</p>
+    <div class="campi-righe">
+    {% for c in (s.campi if s else []) + [{}] %}
+      <div class="campo-riga">
+        <input name="campo_nome" value="{{ c.nome or '' }}" placeholder="nome, per esempio telefono" aria-label="Nome del campo">
+        <input name="campo_etichetta" value="{{ c.etichetta or '' }}" placeholder="come lo legge chi scrive" aria-label="Etichetta del campo">
+        <select name="campo_tipo" aria-label="Tipo del campo">
+          {% for t in tipi_campo %}<option value="{{ t }}" {% if (c.tipo or 'testo') == t %}selected{% endif %}>{{ t | replace("_", " ") }}</option>{% endfor %}
+        </select>
+        <select name="campo_obbligatorio" aria-label="Obbligatorio">
+          <option value="no">facoltativo</option><option value="si" {% if c.obbligatorio %}selected{% endif %}>obbligatorio</option>
+        </select>
+        <select name="campo_dal_modello" aria-label="Chi lo riempie">
+          <option value="no">lo scrive chi scrive</option><option value="si" {% if c.dal_modello %}selected{% endif %}>lo propone il modello</option>
+        </select>
+        <input name="campo_opzioni" value="{{ (c.opzioni or []) | join(', ') }}" placeholder="per una scelta: voci separate da virgole" aria-label="Opzioni">
+        <select name="campo_togli" aria-label="Tieni o togli">
+          <option value="no">{{ "tieni" if c.nome else "nuovo" }}</option><option value="si">togli</option>
+        </select>
+        <span class="sposta"><button type="button" class="secondario su" aria-label="Sposta su">↑</button><button type="button" class="secondario giu" aria-label="Sposta giù">↓</button></span>
+      </div>
+    {% endfor %}
+    </div>
+  </fieldset>
+  <div class="azioni profilo-azioni">
+    <button type="submit">Salva l'email</button>
+    {% if s %}<button type="button" class="secondario prova-invio" data-nome="{{ s.nome }}">Manda una prova</button>{% endif %}
+  </div>
+  <div class="esito-prova nota" aria-live="polite"></div>
+{% endmacro %}
+{% block contenuto %}
+<h1>Gli strumenti</h1>
+<p class="nota">I server MCP del pack e gli strumenti della piattaforma. Il modello sceglie uno strumento
+leggendo il suo «quando». Ogni cambio si scrive in <code>mcp_servers.json</code> e vale subito, senza riavviare.
+Un server <code>stdio</code> esegue un comando sul server del chatbot: si aggiunge nel file, a mano, e qui se ne
+cambiano solo le schede.</p>
+
+{% if fatto %}<p class="fatto" role="status">Salvato. Il registro degli strumenti è stato ricaricato.</p>{% endif %}
+{% if problemi %}<div class="errore" role="alert"><p>Non salvato.</p><ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+{% for s in servers %}
+<article class="riquadro profilo {% if not s.acceso %}spento{% endif %}" id="server-{{ s.nome }}">
+  <header class="profilo-testa">
+    <h2>{{ s.nome }}</h2>
+    <span class="etichetta">{{ "email della piattaforma" if s.tipo == "email" else s.tipo }}</span>
+    {% if not s.acceso %}<span class="esito">spento</span>
+    {% elif s.tipo == "email" %}<span class="esito risposta">pronto</span>
+    {% elif s.raggiungibile %}<span class="esito risposta">collegato</span>
+    {% elif s.raggiungibile is sameas false %}<span class="esito errore">non risponde</span>{% endif %}
+    <form method="post" action="/admin/strumenti/server/{{ s.nome }}/acceso" class="a-destra">
+      <input type="hidden" name="acceso" value="{{ 'no' if s.acceso else 'si' }}">
+      <button type="submit" class="secondario">{{ "Spegni" if s.acceso else "Accendi" }}</button>
+    </form>
+  </header>
+  {% if s.descrizione %}<p class="nota">{{ s.descrizione }}</p>{% endif %}
+  {% if s.errore %}<p class="errore">{{ s.errore }}</p>{% endif %}
+
+  {% if s.tipo == "email" %}
+    <p>Manda un messaggio a <code>{{ s.destinatario }}</code> dopo la conferma di chi scrive.</p>
+    <details class="collegamento"><summary>Destinatario, informativa e campi</summary>
+      <form method="post" action="/admin/strumenti/email" class="modulo-server">
+        {{ campi_email(s) }}
+      </form>
+    </details>
+  {% elif s.da_qui %}
+    <details class="collegamento"><summary>Il collegamento</summary>
+      <form method="post" action="/admin/strumenti/server" class="modulo-server" autocomplete="off">
+        {{ campi_server(s, none) }}
+      </form>
+    </details>
+  {% else %}
+    <p class="nota">Comando: <code>{{ s.comando }}</code> — si cambia nel file.</p>
+  {% endif %}
+
+  {% if s.strumenti %}
+  <h3>Gli strumenti</h3>
+  {% for t in s.strumenti %}
+  {% set q = s.nome ~ "__" ~ t.nome %}
+  <details class="riquadro voce {% if t.negato %}motore{% else %}pack{% endif %}" id="scheda-{{ q }}" {% if errore_scheda == q %}open{% endif %}>
+    <summary>
+      <strong>{{ t.etichetta or t.nome }}</strong>
+      <span class="etichetta">{{ t.nome }}</span>
+      {% if t.negato %}<span class="stato-regola">negato</span>
+      {% elif not t.dichiarato %}<span class="stato-regola">senza scheda</span>
+      {% elif not t.offerto and s.tipo != "email" and s.raggiungibile %}<span class="stato-regola">il server non lo offre più</span>{% endif %}
+    </summary>
+    <form method="post" action="/admin/strumenti/scheda/{{ s.nome }}/{{ t.nome }}" class="scheda">
+      <label>Come si legge nel widget mentre lavora <input name="etichetta" value="{{ t.etichetta }}" placeholder="Cerco nel registro"></label>
+      <label>Quando sceglierlo <span class="nota">una situazione per paragrafo, separati da una riga vuota</span>
+        <textarea name="quando" rows="{{ [t.quando.count('\n') + 3, 4]|max }}">{{ t.quando }}</textarea></label>
+      {% if s.tipo != "email" %}
+      <label>Cosa fare del risultato <textarea name="dopo_il_risultato" rows="3">{{ t.dopo }}</textarea></label>
+      {% endif %}
+      <label>Negato <span class="nota">se scrivi un motivo, il modello non lo vede</span>
+        <input name="negato" value="{{ t.negato }}" placeholder="vuoto: ammesso"></label>
+      <div class="azioni"><button type="submit">Salva la scheda</button></div>
+    </form>
+  </details>
+  {% endfor %}
+  {% endif %}
+</article>
+{% endfor %}
+
+<h2 id="posta">La posta</h2>
+<p class="nota">Con cosa partono le email: le righe <code>SMTP_*</code> del <code>.env</code>. Con il server
+«cartella» non parte niente: le email si scrivono come file in <code>logs/&lt;pack&gt;/posta/</code>, per provare.</p>
+<form method="post" action="/admin/strumenti/posta" class="riquadro modulo-server" autocomplete="off">
+  <label>Server <input name="smtp_host" value="{{ posta.smtp_host }}" placeholder="smtp.esempio.it, oppure cartella"></label>
+  <label>Porta <input name="smtp_port" inputmode="numeric" value="{{ posta.smtp_port }}"></label>
+  <label>Utente <input name="smtp_utente" value="{{ posta.smtp_utente }}" autocomplete="off"></label>
+  <label>Password <span class="nota">{{ "c'è nel .env: vuota, resta quella" if posta.password else "manca" }}</span>
+    <input name="smtp_password" type="password" autocomplete="new-password"></label>
+  <label>Mittente <input name="smtp_mittente" type="email" value="{{ posta.smtp_mittente }}" placeholder="chatbot@esempio.it"></label>
+  <div class="azioni"><button type="submit">Salva la posta</button></div>
+</form>
+
+{% if not (servers | selectattr("tipo", "equalto", "email") | list) %}
+<h2>Un'email a chi gestisce il chatbot</h2>
+<form method="post" action="/admin/strumenti/email" class="riquadro modulo-server">
+  {{ campi_email(none) }}
+</form>
+{% endif %}
+
+<h2>Un server nuovo</h2>
+<form method="post" action="/admin/strumenti/server" class="riquadro modulo-server" autocomplete="off" id="server-nuovo">
+  {{ campi_server(none, bozza) }}
+</form>
+
+<script>
+(() => {
+  for (const b of document.querySelectorAll(".campo-riga .su, .campo-riga .giu")) b.addEventListener("click", () => {
+    const riga = b.closest(".campo-riga");
+    if (b.classList.contains("su") && riga.previousElementSibling) riga.previousElementSibling.before(riga);
+    if (b.classList.contains("giu") && riga.nextElementSibling) riga.nextElementSibling.after(riga);
+    b.focus();
+  });
+  for (const b of document.querySelectorAll(".prova-invio")) b.addEventListener("click", async () => {
+    const esito = b.closest("form").querySelector(".esito-prova");
+    b.disabled = true;
+    esito.className = "esito-prova nota";
+    esito.textContent = "Mando l'email di prova…";
+    try {
+      const r = await fetch(`/admin/strumenti/email/${b.dataset.nome}/prova`, { method: "POST" });
+      if (r.redirected) { location.href = "/admin/accesso"; return; }
+      const d = await r.json();
+      esito.className = "esito-prova " + (d.ok ? "fatto" : "errore");
+      esito.textContent = d.ok ? d.messaggio : "Non è partita: " + d.errore;
+    } catch (err) {
+      esito.className = "esito-prova errore";
+      esito.textContent = "La prova si è interrotta: " + err.message;
+    } finally { b.disabled = false; }
+  });
+  for (const b of document.querySelectorAll(".prova-server")) b.addEventListener("click", async () => {
+    const form = b.closest("form");
+    const esito = form.querySelector(".esito-prova");
+    b.disabled = true;
+    esito.className = "esito-prova nota";
+    esito.textContent = "Chiedo al server i suoi strumenti…";
+    try {
+      const r = await fetch("/admin/strumenti/prova", { method: "POST", body: new URLSearchParams(new FormData(form)) });
+      if (r.redirected) { location.href = "/admin/accesso"; return; }
+      const d = await r.json();
+      if (d.ok) {
+        esito.className = "esito-prova fatto";
+        esito.textContent = d.strumenti.length
+          ? "Risponde. Offre: " + d.strumenti.map((t) => t.nome).join(", ")
+          : "Risponde, ma non offre nessuno strumento.";
+      } else {
+        esito.className = "esito-prova errore";
+        esito.textContent = "Non risponde: " + d.errore;
+      }
+    } catch (err) {
+      esito.className = "esito-prova errore";
+      esito.textContent = "La prova si è interrotta: " + err.message;
+    } finally { b.disabled = false; }
+  });
+})();
+</script>
+{% endblock %}

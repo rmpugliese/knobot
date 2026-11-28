@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set sezione = "casi" %}
+{% block titolo %}Casi del banco{% endblock %}
+{% block contenuto %}
+<h1>I casi del banco</h1>
+<p class="nota">Le domande su cui il banco misura il chatbot, oltre ai casi delle regole: per
+ognuna, se deve chiamare uno strumento, quali pagine deve trovare e quali frasi deve contenere la
+risposta. Si scrive in <code>casi.md</code>, una riga per caso:</p>
+<pre><code>- id | domanda | strumento atteso | pagine attese | frasi attese | nota</code></pre>
+<p class="nota"><code>id</code> in minuscole e trattini; <code>strumento atteso</code> è
+<code>nessuno</code> quando la risposta sta nelle pagine; le pagine e le frasi si separano con la
+virgola, e possono restare vuote. Le righe che non cominciano con «-» sono commenti.</p>
+
+{% if nuova %}<p class="fatto" role="status">In fondo c'è una riga nuova, presa dalla conversazione:
+  <code>{{ nuova }}</code>. Scrivi le pagine e le frasi attese, poi salva; se non salvi, il file non cambia.</p>{% endif %}
+{% if fatto == "salvati" %}<p class="fatto" role="status">Salvati: {{ quanti }} casi. Valgono dalla prossima misura.</p>{% endif %}
+{% if problemi %}<div class="errore" role="alert">Non salvato:
+  <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post" action="/admin/casi" class="riquadro modulo-server">
+  <label>I casi <span class="nota">{{ quanti }} adesso nel file</span>
+    <textarea name="testo" rows="{{ [testo.count('\n') + 3, 12] | max }}" class="codice" wrap="off">{{ testo }}</textarea></label>
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+
+<form method="post" action="/admin/regole/banco" class="azioni">
+  <button type="submit" class="secondario" {% if occupato %}disabled{% endif %}>Misura il chatbot</button>
+  <span class="nota">Lancia il banco su questi casi e su quelli delle regole; si segue nella pagina
+  <a href="/admin/conoscenza">Conoscenza</a>. Usa il modello.{% if occupato %} Adesso sta girando un altro lavoro.{% endif %}</span>
+</form>
+{% endblock %}

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Pagina ostile — knobot</title>
+<!--
+  Il CSS peggiore che un tema WordPress puo' avere, tutto insieme. Il widget
+  deve avere qui lo stesso aspetto che in index.html: se qualcosa di questa
+  pagina lo raggiunge, lo Shadow DOM non sta isolando.
+-->
+<style>
+  html { font-size: 62.5%; }
+  * { box-sizing: content-box !important; }
+  /* Molti temi mettono un transform sui contenitori della pagina. Su <html>
+     o <body> nessun widget potrebbe restare fisso: e' un limite scritto in
+     docs/wordpress.md, non un caso da provare qui. */
+  main, header, div, section { transform: translateZ(0); filter: saturate(1.1); }
+  body {
+    margin: 0;
+    font: 17px/3 Georgia, serif;
+    color: #c00;
+    letter-spacing: .2em;
+    text-transform: uppercase;
+    text-align: center;
+    background: repeating-linear-gradient(45deg, #fffbe6 0 20px, #fff 20px 40px);
+  }
+  div { padding: 40px !important; line-height: 3 !important; border: 3px dashed #c00; }
+  button { background: red !important; color: yellow !important; padding: 40px !important; border-radius: 0 !important; font-size: 30px !important; }
+  textarea { background: #000 !important; color: #0f0 !important; font-size: 9px !important; }
+  a { color: lime !important; text-decoration: none !important; }
+  p, li, span, strong { font-size: 24px !important; font-weight: 900 !important; }
+  .kb-root, .kb-panel, .kb-launcher, .kb-msg { display: none !important; }
+  header { position: fixed; top: 0; left: 0; right: 0; z-index: 2147483647; background: #222; color: #fff; padding: 8px; }
+  main { padding-top: 80px; }
+</style>
+</head>
+<body>
+<header>Una testata fissa con lo z-index massimo, come certi temi</header>
+<main>
+  <p>Pagina ostile</p>
+  <div>Un div qualunque, con le regole del tema.</div>
+  <button type="button">Un pulsante del tema</button>
+</main>
+
+<script type="module">
+  import { init } from "/src/index.ts";
+  const token = import.meta.env.VITE_CHATBOT_TOKEN;
+  const apiUrl = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
+  if (token) init({ apiUrl, token });
+</script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% set sezione = "mancanti" %}
+{% block titolo %}Contenuti mancanti{% endblock %}
+{% block contenuto %}
+<h1>Contenuti mancanti</h1>
+<p class="nota">Le domande che il chatbot non ha saputo servire, da girare a chi scrive il sito: una pagina
+che risponde a queste è una risposta in più. Ci sono due tipi di domande:</p>
+<ul class="nota">
+  <li>quelle che il codice sa rimaste senza risposta: la verifica ha scartato la risposta fino al ripiego,
+  oppure non c'erano pagine né strumenti;</li>
+  <li>quelle dove una persona, nella <a href="/admin/valutazione">valutazione</a>, ha confermato che alla wiki mancava la conoscenza.</li>
+</ul>
+<p class="nota">Le domande simili sono raggruppate, con quante volte sono arrivate. Il registro tiene {{ conservati }} giorni.</p>
+
+{% if domande %}
+<div class="scorre">
+<table class="tabella elenco">
+  <thead><tr><th>Domanda (l'ultima del gruppo)</th><th>Volte</th><th>Ultima</th><th>Perché</th></tr></thead>
+  <tbody>
+  {% for g in domande %}
+  <tr><td><a href="/admin/conversazioni/{{ g.sessione }}#{{ g.turno }}">{{ g.domanda | truncate(160) }}</a></td>
+    <td class="numero-cella">{{ g.volte }}</td><td class="quando">{{ g.ultima }}</td>
+    <td class="nota">{% for k, n in g.perche.items() %}{{ n }} {{ k }}{% if not loop.last %}, {% endif %}{% endfor %}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+
+<section class="riquadro">
+  <h2>Da girare a chi scrive il sito</h2>
+  <p class="nota">Lo stesso elenco in testo semplice, da copiare in un'email o in un documento.</p>
+  <textarea class="da-copiare" rows="{{ [domande | length + 2, 14] | min }}" readonly aria-label="L'elenco in testo semplice">{% for g in domande %}- {{ g.domanda }} ({{ g.volte }} {{ "volta" if g.volte == 1 else "volte" }}, l'ultima il {{ g.ultima }})
+{% endfor %}</textarea>
+</section>
+{% else %}
+<p class="riquadro">Nessuna domanda rimasta senza risposta nel registro.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block titolo %}Prima configurazione{% endblock %}
+{% block contenuto %}
+<div class="prima">
+  <img class="marchio-grande" src="/admin/static/knobot.svg" alt="" width="56" height="56">
+  <h1>Prima configurazione</h1>
+
+{% if fatto %}
+  <section class="riquadro">
+    <p class="fatto" role="status">Fatto. Il servizio riparte con il pack e il modello che hai scelto:
+    fra qualche secondo <a href="/admin/accesso">entra nel cruscotto</a> con il nome e la password appena scelti.</p>
+    <h2>Lo script per il sito</h2>
+    <p class="nota">Va nelle pagine di <strong>{{ fatto.origine }}</strong>, prima di <code>&lt;/body&gt;</code>.
+    Con WordPress, come dice <code>docs/wordpress.md</code>. Il token non è un segreto: identifica il sito.</p>
+    <pre><code>{{ fatto.snippet }}</code></pre>
+    <h2>Il controllo</h2>
+    <ul class="controllo">
+      {% for v in fatto.controllo %}<li><strong>{{ v.stato }}</strong> · {{ v.testo }}</li>{% endfor %}
+    </ul>
+    <h2>Cosa resta</h2>
+    <ul>
+      <li>Nella Home, gli avvisi per chi scrive che mancano prima di pubblicare.</li>
+      <li>Nella pagina Strumenti, le chiavi dei server del pack, se ne ha.</li>
+      <li>Nella pagina Installazioni, l'indirizzo con o senza <code>www</code>, se il sito risponde a tutti e due.</li>
+    </ul>
+  </section>
+{% elif riparte %}
+  <section class="riquadro">
+    <p class="fatto" role="status">La configurazione è fatta e il servizio sta ripartendo:
+    fra qualche secondo <a href="/admin/accesso">entra nel cruscotto</a>.</p>
+  </section>
+{% else %}
+  <p class="nota">Il servizio è acceso ma non sa ancora quale chatbot servire. Compila questa pagina una volta:
+  il motore salva tutto nella sua cartella dati e riparte.</p>
+  {% if errore %}<p class="errore" role="alert">{{ errore }}</p>{% endif %}
+
+  <form method="post" action="/admin/prima-configurazione" enctype="multipart/form-data">
+    <section class="riquadro">
+      <h2>Il codice d'accesso</h2>
+      <p class="nota">Lo trovi nel log del servizio, sul server:
+      <code>docker compose logs knobot-perlconsulting | grep "Codice"</code>. Cambia a ogni avvio.</p>
+      <label>Codice <input name="codice" autocomplete="off" required placeholder="a1b2-c3d4-e5f6"></label>
+    </section>
+
+    <section class="riquadro">
+      <h2>1. Il cruscotto</h2>
+      <p class="nota">Con questi entri nel cruscotto. Si salva solo l'impronta della password, non la password.</p>
+      <label>Nome <input name="utente" autocomplete="username" required value="{{ valori.utente or '' }}"></label>
+      <label>Password <span class="nota">almeno 12 caratteri</span>
+        <input name="password" type="password" autocomplete="new-password" required minlength="12"></label>
+      <label>La password, di nuovo
+        <input name="conferma" type="password" autocomplete="new-password" required minlength="12"></label>
+    </section>
+
+    <section class="riquadro">
+      <h2>2. Il modello</h2>
+      <p class="nota">Il servizio che risponde. Prima di salvare gli si manda una domanda breve:
+      se non risponde, niente si salva. Si cambia poi dalla pagina Modello.</p>
+      <label>Profilo
+        <select name="profilo" required>
+          <option value="">Scegli…</option>
+          {% for p in profili %}
+          <option value="{{ p.nome }}" {% if valori.profilo == p.nome %}selected{% endif %}>
+            {{ p.nome }}{% if p.fornitore %} — {{ p.fornitore }}{% endif %}{% if p.paese %}, {{ p.paese }}{% endif %}{% if p.chiave %} (chiave {{ p.chiave }}){% endif %}
+          </option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>La chiave del servizio <span class="nota">se il profilo ne vuole una; non si rilegge più</span>
+        <input name="chiave" type="password" autocomplete="off"></label>
+    </section>
+
+    <section class="riquadro">
+      <h2>3. Il pack</h2>
+      <p class="nota">L'archivio fatto sul tuo computer, dalla cartella di knobot:
+      <code>.venv/bin/python -m backend.app.pack archivio ../pack-nome</code>.
+      Si controlla prima di installarlo.</p>
+      <label>Archivio <input type="file" name="pack" accept=".zip,application/zip" required></label>
+    </section>
+
+    <section class="riquadro">
+      <h2>4. Il sito</h2>
+      <p class="nota">L'indirizzo da cui il widget sarà incluso. Il motore crea l'installazione e ti dà lo script.</p>
+      <label>Indirizzo <input name="origine" type="url" required placeholder="https://www.miosito.it"
+        value="{{ valori.origine or '' }}"></label>
+    </section>
+
+    <button type="submit">Salva e riparti</button>
+  </form>
+{% endif %}
+</div>
+{% endblock %}

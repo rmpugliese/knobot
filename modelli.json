@@ -1,0 +1,16 @@
+{
+  "//": "I profili del modello. Si sceglie con MODELLO=<nome> nel .env, o con --profilo nei comandi. Qui nessun segreto: «chiave» e' il NOME della variabile del .env che la contiene. Campi: base_url (obbligatorio), modello, chiave, fornitore e paese (chi fa girare il modello e dove: li legge chi usa il chatbot, nella pagina Informazioni del widget), temperatura, max_tokens, timeout_s, parametri; ragionamento (per compito: scelta, risposta, wiki; vero = come fa il servizio) e senza_ragionamento (come si spegne su quel servizio); quelli che mancano restano quelli delle LLM_* del .env.",
+  "mistral": {
+    "//": "Mistral, endpoint europeo. -latest segue le versioni nuove: dopo un aggiornamento del modello va rifatto il banco.",
+    "base_url": "https://api.eu.mistral.ai/v1",
+    "modello": "mistral-medium-latest",
+    "fornitore": "Mistral AI",
+    "paese": "Unione europea (endpoint europeo)",
+    "chiave": "MISTRAL_API_KEY"
+  },
+  "locale": {
+    "//": "LM Studio sul portatile: modello vuoto = quello caricato.",
+    "base_url": "http://localhost:1234/v1",
+    "modello": ""
+  }
+}

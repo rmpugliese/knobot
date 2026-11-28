@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% set sezione = "interessati" %}
+{% block titolo %}Conferma la cancellazione{% endblock %}
+{% block contenuto %}
+<p><a href="/admin/interessati">← Richieste degli interessati</a></p>
+<h1>Conferma la cancellazione</h1>
+
+{% if errore %}<div class="errore" role="alert">Non cancellato: {{ errore }}</div>{% endif %}
+
+{% if scelte %}
+<form method="post" action="/admin/interessati/cancella" class="riquadro modulo-server">
+  <p>Spariscono <strong>{{ scelte | length }} {{ "sessione" if scelte | length == 1 else "sessioni" }}</strong>,
+  <strong>{{ turni }} {{ "turno" if turni == 1 else "turni" }}</strong>: le domande, le risposte, i pollici, i moduli
+  e i giudizi della valutazione. Le altre conversazioni degli stessi giorni restano.
+  <strong>Non si recuperano</strong>: se servono alla persona, esportale prima.</p>
+  <ul class="nota">
+  {% for s in scelte %}
+    <li><strong>{{ s.dal }}</strong> · {{ s.turni }} turni · «{{ s.domande[0] | truncate(120) }}»
+      <input type="hidden" name="sessioni" value="{{ s.sessione }}"></li>
+  {% endfor %}
+  </ul>
+  <label>Il motivo <span class="nota">resta scritto, senza le conversazioni: per esempio «richiesta del 26 novembre via email»</span>
+    <input name="motivo" required maxlength="300"></label>
+  <input type="hidden" name="conferma" value="si">
+  <div class="azioni">
+    <button type="submit" class="pericolo">Cancella definitivamente</button>
+    <a class="pulsante secondario" href="/admin/interessati">Annulla</a>
+  </div>
+</form>
+{% else %}
+<p class="riquadro">Le sessioni scelte non ci sono più nel registro.</p>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,163 @@
+{% extends "base.html" %}
+{% set sezione = "modello" %}
+{% block titolo %}Modello{% endblock %}
+{% block contenuto %}
+<h1>Il modello</h1>
+<p class="nota">I profili di <code>modelli.json</code>. Ogni cambio vale dal turno dopo, senza
+riavviare, e resta dopo un riavvio: il profilo del chatbot si scrive in <code>MODELLO</code> nel
+<code>.env</code>, quello della wiki in <code>MODELLO_WIKI</code>, il ragionamento in <code>modelli.json</code>. Le chiavi stanno solo nel
+<code>.env</code> e qui non si rileggono: si vede soltanto se ci sono.</p>
+
+{% set attivo = profili | selectattr("attivo") | first %}
+{% set per_wiki = profili | selectattr("per_wiki") | first %}
+<section class="riquadro">
+  <table class="tabella colonne">
+    <tr><th>Il chatbot</th><td><strong>{{ attivo.nome if attivo else "le variabili LLM_* del .env" }}</strong><br>
+      <span class="nota">risponde a ogni domanda, e vede quelle delle persone</span></td></tr>
+    <tr><th>La wiki e la valutazione</th><td><strong>{% if per_wiki %}{{ per_wiki.nome }}{% else %}lo stesso del chatbot{% endif %}</strong><br>
+      <span class="nota">distilla e propone la mappa dalle pagine pubbliche; quando si valuta, rilegge le conversazioni scelte</span></td></tr>
+  </table>
+  {% if per_wiki %}
+  <form method="post" action="/admin/modello/wiki" class="azioni">
+    <input type="hidden" name="profilo" value="">
+    <button type="submit" class="secondario">Per la wiki, usa lo stesso del chatbot</button>
+  </form>
+  {% endif %}
+</section>
+
+{% if fatto == "attivo" %}<p class="fatto" role="status">Profilo attivato: il prossimo turno usa questo modello.</p>
+{% elif fatto == "dove" %}<p class="fatto" role="status">Salvato: il widget lo mostra dal turno dopo, nella pagina Informazioni.</p>
+{% elif fatto == "wiki" %}<p class="fatto" role="status">Scelto per la wiki: vale dal prossimo lavoro di Conoscenza o di Valutazione.</p>
+{% elif fatto == "ragionamento" %}<p class="fatto" role="status">Ragionamento salvato.</p>
+{% elif fatto == "nuovo" %}<p class="fatto" role="status">Profilo aggiunto. Provane il collegamento prima di attivarlo.</p>{% endif %}
+{% if errore %}<div class="errore" role="alert">{{ errore }}</div>{% endif %}
+
+{% for p in profili %}
+<article class="riquadro profilo {% if p.attivo %}attivo{% endif %}" id="{{ p.nome }}">
+  <header class="profilo-testa">
+    <h2>{{ p.nome }}</h2>
+    {% if p.attivo %}<span class="esito risposta">chatbot</span>{% endif %}
+    {% if p.per_wiki or (p.attivo and not per_wiki) %}<span class="esito risposta">wiki</span>{% endif %}
+  </header>
+  {% if p.nota %}<p class="nota">{{ p.nota }}</p>{% endif %}
+  <table class="tabella">
+    <tr><th>Servizio</th><td><code>{{ p.base_url }}</code></td></tr>
+    <tr><th>Modello</th><td>{{ p.modello or "quello caricato dal servizio" }}</td></tr>
+    <tr><th>Chiave</th><td>{% if p.chiave %}<code>{{ p.chiave }}</code> ·
+      {% if p.chiave_presente %}c'è nel .env{% else %}<strong>manca nel .env</strong>{% endif %}
+      {% else %}nessuna{% endif %}</td></tr>
+  </table>
+
+  <form method="post" action="/admin/modello/dove" class="dove">
+    <input type="hidden" name="profilo" value="{{ p.nome }}">
+    <fieldset>
+      <legend>Dove gira <span class="nota">lo legge chi usa il chatbot, nella pagina Informazioni del widget</span></legend>
+      <label>Chi lo fa girare
+        <input name="fornitore" maxlength="120" value="{{ p.fornitore }}" placeholder="per esempio Mistral AI, o l'associazione su un server suo"></label>
+      <label>In quale paese
+        <input name="paese" maxlength="120" value="{{ p.paese }}" placeholder="per esempio Francia (Unione europea)"></label>
+    </fieldset>
+    {% if (p.attivo or p.per_wiki) and not (p.fornitore and p.paese) %}
+    <p class="nota"><strong>Manca:</strong> questo profilo è in uso, e chi usa il chatbot deve sapere dove gira.</p>{% endif %}
+    <button type="submit" class="secondario">Salva dove gira</button>
+  </form>
+
+  <form method="post" action="/admin/modello/ragionamento" class="ragionamento">
+    <input type="hidden" name="profilo" value="{{ p.nome }}">
+    <fieldset>
+      <legend>Ragiona…</legend>
+      {% for c, testo in compiti.items() %}
+      <label><input type="checkbox" name="{{ c }}" value="si" {% if p.ragionamento[c] %}checked{% endif %}> {{ testo }}</label>
+      {% endfor %}
+    </fieldset>
+    {% if not p.sa_spegnere %}<p class="nota">Il profilo non dice come si spegne il ragionamento su
+    questo servizio: si può solo lasciarlo acceso.</p>{% endif %}
+    <button type="submit" class="secondario">Salva il ragionamento</button>
+  </form>
+
+  <div class="azioni profilo-azioni">
+    <button type="button" class="secondario prova-collegamento" data-profilo="{{ p.nome }}">Prova il collegamento</button>
+    {% if not p.attivo %}
+    <form method="post" action="/admin/modello/attiva">
+      <input type="hidden" name="profilo" value="{{ p.nome }}">
+      <button type="submit">Usa per il chatbot</button>
+    </form>
+    {% endif %}
+    {% if not (p.per_wiki or (p.attivo and not per_wiki)) %}
+    <form method="post" action="/admin/modello/wiki">
+      <input type="hidden" name="profilo" value="{{ p.nome }}">
+      <button type="submit" class="secondario">Usa per la wiki</button>
+    </form>
+    {% endif %}
+  </div>
+  <p class="esito-prova nota" aria-live="polite"></p>
+</article>
+{% endfor %}
+
+<h2>Un profilo nuovo</h2>
+<form method="post" action="/admin/modello/nuovo" class="riquadro nuovo-profilo" autocomplete="off">
+  <label>Nome
+    <input name="nome" required pattern="[a-z0-9][a-z0-9\-]{0,39}" value="{{ bozza.nome if bozza else '' }}" placeholder="per esempio mistral-small">
+  </label>
+  <label>Indirizzo del servizio
+    <input name="base_url" type="url" required value="{{ bozza.base_url if bozza else '' }}" placeholder="https://…/v1">
+  </label>
+  <label>Modello
+    <input name="modello" value="{{ bozza.modello if bozza else '' }}" placeholder="vuoto: quello caricato dal servizio">
+  </label>
+  <label>Chi lo fa girare <span class="nota">facoltativo, si può scrivere dopo</span>
+    <input name="fornitore" maxlength="120" value="{{ bozza.fornitore if bozza else '' }}" placeholder="per esempio Mistral AI">
+  </label>
+  <label>In quale paese
+    <input name="paese" maxlength="120" value="{{ bozza.paese if bozza else '' }}" placeholder="per esempio Francia (Unione europea)">
+  </label>
+  <label>Chiave API nuova
+    <input name="chiave" type="password" autocomplete="new-password" placeholder="va nel .env, non si rilegge">
+  </label>
+  {% if chiavi %}
+  <label>…oppure riusa una chiave già nel .env
+    <select name="riusa">
+      <option value="">nessuna</option>
+      {% for k in chiavi %}<option value="{{ k }}" {% if bozza and bozza.riusa == k %}selected{% endif %}>{{ k }}</option>{% endfor %}
+    </select>
+  </label>
+  {% endif %}
+  <p class="nota">Il profilo si aggiunge spento: si prova il collegamento, poi si attiva.</p>
+  <div class="azioni"><button type="submit">Aggiungi il profilo</button></div>
+</form>
+
+<script>
+(() => {
+  for (const b of document.querySelectorAll(".prova-collegamento")) {
+    b.addEventListener("click", async () => {
+      const esito = b.closest(".profilo").querySelector(".esito-prova");
+      b.disabled = true;
+      esito.className = "esito-prova nota";
+      esito.textContent = "Una domanda breve al modello…";
+      try {
+        const r = await fetch("/admin/modello/prova", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ profilo: b.dataset.profilo }),
+        });
+        if (r.redirected || r.status === 401) { location.href = "/admin/accesso"; return; }
+        if (!r.ok) throw new Error(`il servizio ha risposto ${r.status}`);
+        const d = await r.json();
+        if (d.ok) {
+          esito.className = "esito-prova fatto";
+          esito.textContent = `Risponde in ${d.secondi} s (${d.modello}): «${d.risposta}»`;
+        } else {
+          esito.className = "esito-prova errore";
+          esito.textContent = "Non risponde" + (d.secondi !== undefined ? ` dopo ${d.secondi} s` : "") + ": " + d.errore;
+        }
+      } catch (err) {
+        esito.className = "esito-prova errore";
+        esito.textContent = "La prova si è interrotta: " + err.message;
+      } finally {
+        b.disabled = false;
+      }
+    });
+  }
+})();
+</script>
+{% endblock %}

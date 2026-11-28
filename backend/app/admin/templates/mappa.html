@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% set sezione = "conoscenza" %}
+{% block titolo %}La mappa{% endblock %}
+{% block contenuto %}
+<p><a href="/admin/conoscenza#da-zero">← Conoscenza</a></p>
+<h1>La mappa della wiki</h1>
+<p class="nota">Le pagine che la wiki avrà: una voce per riga, <code>- slug | tipo | nome | descrizione</code>.
+Si tolgono i doppioni, si correggono i nomi e i tipi, si aggiungono le voci che mancano. La
+distillazione scrive le pagine che sono qui, e nessun'altra. Il file è <code>{{ file }}</code>.</p>
+
+{% if fatto == "salvata" %}<p class="fatto" role="status">Mappa salvata.{% if revisionata %} La distillazione
+può partire: è il passo 4 nella pagina <a href="/admin/conoscenza#passo-zero-distilla">Conoscenza</a>.{% else %}
+Per sbloccare la distillazione, lancia prima la revisione e salva di nuovo dopo averla letta.{% endif %}</p>
+{% elif revisionata %}<p class="nota">La mappa è stata salvata dopo l'ultima revisione: la distillazione può partire.</p>{% endif %}
+{% if problemi %}<div class="errore" role="alert">Non salvata:
+  <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+<div class="mappa-e-revisione">
+  <form method="post" action="/admin/conoscenza/mappa" class="riquadro modulo-server">
+    <label>La mappa
+      <textarea name="testo" rows="30" class="codice" spellcheck="false" wrap="off">{{ testo }}</textarea></label>
+    <div class="azioni"><button type="submit" {% if occupato %}disabled{% endif %}>Salva la mappa</button>
+      {% if occupato %}<span class="nota">Sta girando un lavoro: si salva quando è finito.</span>{% endif %}</div>
+  </form>
+  <aside class="riquadro">
+    <h2>Cosa guardare</h2>
+    {% if revisione %}
+    <p class="nota">La revisione: {{ revisione[0] }}</p>
+    <pre><code>{{ revisione[1] }}</code></pre>
+    {% else %}
+    <p class="nota">La revisione non è ancora stata lanciata: è il passo 3 nella pagina
+    <a href="/admin/conoscenza#passo-zero-revisione">Conoscenza</a>.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

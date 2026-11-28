@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% set sezione = "interessati" %}
+{% block titolo %}Richieste degli interessati{% endblock %}
+{% block contenuto %}
+<h1>Richieste degli interessati</h1>
+<p class="nota">Quando una persona chiede le sue conversazioni, o di cancellarle. Il registro non sa chi ha
+scritto: niente nomi, niente identificativi, e email, telefoni e codici fiscali tolti prima di arrivare su disco.
+Si cercano allora come la persona può dirlo: cosa ha scritto, e quando. Il registro tiene {{ conservati }} giorni;
+le conversazioni più vecchie sono già cancellate.</p>
+
+{% if fatto %}{% set n = fatto.split("-") %}
+<p class="fatto" role="status">Cancellate {{ n[0] }} sessioni ({{ n[1] if n | length > 1 else "?" }} turni) dal registro e dalle valutazioni.</p>
+{% endif %}
+
+<form method="get" action="/admin/interessati" class="riquadro filtri">
+  <label class="cerca">Cosa ha scritto
+    <input type="search" name="testo" value="{{ filtri.testo }}" placeholder="una frase della domanda, anche solo qualche parola">
+  </label>
+  <label>Dal <input type="date" name="dal" value="{{ filtri.dal }}"></label>
+  <label>Al <input type="date" name="al" value="{{ filtri.al }}"></label>
+  <button type="submit">Cerca</button>
+</form>
+
+{% if cercato %}
+  {% if trovate %}
+  <form method="post" class="riquadro">
+    <h2>{{ quante }} {{ "sessione" if quante == 1 else "sessioni" }}{% if quante > massimo %}, se ne mostrano {{ massimo }}: restringi la ricerca{% endif %}</h2>
+    <p class="nota">Una sessione è una conversazione: dall'apertura del widget a quando si chiude. Guarda le domande
+    e scegli solo quelle della persona che ha chiesto. Il codice apre la conversazione intera.</p>
+    {% for s in trovate %}
+    <label class="sessione-scelta">
+      <input type="checkbox" name="sessioni" value="{{ s.sessione }}">
+      <span><strong>{{ s.dal }}</strong>{% if s.al != s.dal %} – {{ s.al[11:] if s.al[:10] == s.dal[:10] else s.al }}{% endif %}
+        · {{ s.turni }} {{ "turno" if s.turni == 1 else "turni" }} · {{ s.installazione }}
+        · <a href="/admin/conversazioni/{{ s.sessione }}" target="_blank" rel="noopener"><code>{{ s.sessione[:12] }}</code></a>
+        <ul class="nota">{% for d in s.domande[:4] %}<li>{{ d | truncate(160) }}</li>{% endfor %}
+        {% if s.domande | length > 4 %}<li>… e altre {{ s.domande | length - 4 }}</li>{% endif %}</ul></span>
+    </label>
+    {% endfor %}
+    <div class="azioni">
+      <button type="submit" formaction="/admin/interessati/esporta">Esporta le scelte</button>
+      <button type="submit" formaction="/admin/interessati/conferma" class="secondario pericolo">Cancella le scelte…</button>
+      <span class="nota">L'esportazione è un file JSON da mandare alla persona. Cancellare chiede prima conferma.</span>
+    </div>
+  </form>
+  {% else %}
+  <p class="riquadro">Nessuna conversazione con queste parole e queste date.</p>
+  {% endif %}
+{% endif %}
+
+{% if storico %}
+<section class="riquadro">
+  <h2>Le cancellazioni fatte</h2>
+  <p class="nota">Resta che si è cancellato, non cosa: data, quante sessioni e turni, il motivo.</p>
+  <table class="tabella elenco">
+    <thead><tr><th>Quando</th><th>Sessioni</th><th>Turni</th><th>Motivo</th></tr></thead>
+    <tbody>
+    {% for c in storico %}
+    <tr><td class="quando">{{ (c.quando or "")[:16] | replace("T", " ") }}</td><td class="numero-cella">{{ c.sessioni }}</td>
+      <td class="numero-cella">{{ c.turni }}</td><td>{{ c.motivo }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock %}

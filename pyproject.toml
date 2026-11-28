@@ -1,0 +1,44 @@
+[project]
+name = "knobot"
+version = "0.1.0"
+description = "Assistente conversazionale per glioblastomamultiforme.it"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "httpx>=0.27",
+    "pydantic>=2.9",
+    "pydantic-settings>=2.5",
+    # Client MCP per stdio, SSE e streamable HTTP (Fase 6).
+    "mcp>=1.2",
+    # Solo per l'importatore delle sorgenti (Fase 2): mai nel percorso della chat.
+    "beautifulsoup4>=4.12",
+    "markdownify>=0.13",
+    # Le pagine del cruscotto di amministrazione (Fase 10).
+    "jinja2>=3.1",
+    # I documenti PDF come sorgenti (Fase 11b): BSD, solo Python. Come
+    # l'importatore, mai nel percorso della chat.
+    "pypdf>=5.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+]
+
+[project.scripts]
+# Stesso punto d'ingresso che il cruscotto chiamera' alla Fase 10.
+knobot-sources = "app.sources.cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend/app"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+pythonpath = ["backend"]
+testpaths = ["backend/tests"]

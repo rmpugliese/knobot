@@ -1,0 +1,166 @@
+{% extends "base.html" %}
+{% set sezione = "conoscenza" %}
+{% block titolo %}Conoscenza{% endblock %}
+{% block contenuto %}
+<h1>La base di conoscenza</h1>
+<p class="nota">Da dove vengono le risposte: le sorgenti importate dal sito e la wiki distillata
+da quelle. I lavori qui sotto sono gli stessi comandi del terminale, lanciati per te uno alla volta.</p>
+
+<div class="numeri">
+  <div class="numero"><span>{{ riepilogo.sorgenti }}</span>sorgenti</div>
+  <div class="numero"><span>{{ riepilogo.pagine }}</span>pagine della wiki</div>
+  <div class="numero"><span>{{ riepilogo.sezioni }}</span>sezioni</div>
+  <div class="numero"><span>{{ riepilogo.separate }}</span>racconti e notiziari</div>
+</div>
+<table class="tabella">
+  <tr><th>Il sito</th><td>{% if riepilogo.sito %}<a href="{{ riepilogo.sito }}" rel="noopener" target="_blank">{{ riepilogo.sito }}</a>{% else %}non dichiarato in sources.json{% endif %}</td></tr>
+  <tr><th>Ultima importazione</th><td>{{ riepilogo.importate or "mai" }}</td></tr>
+  <tr><th>Ultimo lint</th><td>{{ riepilogo.lint or "mai" }}</td></tr>
+</table>
+<p class="azioni"><a class="pulsante secondario" href="/admin/conoscenza/grafo">Guarda il grafo della wiki</a>
+  <span class="nota">le pagine come punti e i rimandi come linee; un clic apre la pagina</span></p>
+
+<h2>I lavori</h2>
+<div id="lavori" class="lavori" data-corrente="{{ corrente }}" data-titolo-corrente="{{ corrente_titolo }}">
+{% for l, ultimo in lavori %}
+  <article class="riquadro lavoro" id="lavoro-{{ l.id }}">
+    <header class="lavoro-testa">
+      <h3>{{ l.titolo }}</h3>
+      {% if l.usa_il_modello %}<span class="etichetta">usa il modello</span>{% endif %}
+      {% if l.cambia_la_wiki %}<span class="etichetta">cambia la wiki</span>{% endif %}
+    </header>
+    <p class="nota">{{ l.spiega }}</p>
+    <div class="azioni">
+      <button type="button" class="lancia" data-lavoro="{{ l.id }}" data-titolo="{{ l.titolo }}"
+        {% if l.usa_il_modello %}data-modello="1"{% endif %}>Lancia</button>
+    </div>
+    {% if ultimo %}
+    <details class="ultimo">
+      <summary>L'ultima volta: {{ ultimo[0] }}</summary>
+      <pre><code>{{ ultimo[1] }}</code></pre>
+    </details>
+    {% endif %}
+  </article>
+{% endfor %}
+</div>
+
+<h2 id="da-zero">Una wiki da zero</h2>
+<p class="nota">I passi in fila per costruire la wiki di un pack nuovo, dopo «Importa dal sito».
+Ognuno è un lavoro come quelli sopra. La distillazione non parte finché la mappa non è stata
+rivista e salvata: è lì che si decide cosa ci sarà nella wiki. Lo stato si aggiorna ricaricando la pagina.</p>
+<ol class="passi">
+{% for passo in da_zero %}{% set l = passo.l %}
+  <li class="riquadro lavoro {% if passo.fatto %}fatto{% endif %}" id="passo-{{ l.id }}">
+    <header class="lavoro-testa">
+      <h3>{{ loop.index }}. {{ l.titolo }}</h3>
+      {% if passo.fatto %}<span class="esito risposta">fatto</span>{% endif %}
+      {% if l.usa_il_modello %}<span class="etichetta">usa il modello</span>{% endif %}
+      {% if l.cambia_la_wiki %}<span class="etichetta">cambia la wiki</span>{% endif %}
+    </header>
+    <p class="nota">{{ l.spiega }}</p>
+    <div class="azioni">
+      <button type="button" class="lancia" data-lavoro="{{ l.id }}" data-titolo="{{ l.titolo }}"
+        {% if l.usa_il_modello %}data-modello="1"{% endif %}
+        {% if passo.bloccato %}data-bloccato="1" disabled{% endif %}>Lancia</button>
+      {% if l.id == "zero-revisione" %}<a href="/admin/conoscenza/mappa">Correggi e salva la mappa →</a>{% endif %}
+      {% if l.id == "zero-distilla" %}<a href="/admin/conoscenza/redazione">Prima: come si scrive la wiki →</a>{% endif %}
+      {% if passo.bloccato %}<span class="nota">Prima la revisione della mappa, poi la mappa salvata.</span>{% endif %}
+    </div>
+    {% if passo.ultimo %}
+    <details class="ultimo">
+      <summary>L'ultima volta: {{ passo.ultimo[0] }}</summary>
+      <pre><code>{{ passo.ultimo[1] }}</code></pre>
+    </details>
+    {% endif %}
+  </li>
+{% endfor %}
+</ol>
+
+<section id="in-corso" class="riquadro in-corso" hidden aria-live="polite">
+  <header class="lavoro-testa">
+    <h2 id="in-corso-titolo">In corso</h2>
+    <span id="in-corso-stato" class="esito"></span>
+    <button type="button" id="ferma" class="secondario">Ferma</button>
+  </header>
+  <pre id="uscita"><code></code></pre>
+</section>
+
+{% if riepilogo.lint_testo %}
+<details class="riquadro composto">
+  <summary><strong>L'ultimo rapporto del lint</strong> <span class="nota">wiki/LINT.md · {{ riepilogo.lint }}</span></summary>
+  <pre><code>{{ riepilogo.lint_testo }}</code></pre>
+</details>
+{% endif %}
+
+<script>
+(() => {
+  const riquadro = document.getElementById("in-corso");
+  const titolo = document.getElementById("in-corso-titolo");
+  const stato = document.getElementById("in-corso-stato");
+  const uscita = document.querySelector("#uscita code");
+  const ferma = document.getElementById("ferma");
+  const pulsanti = document.querySelectorAll(".lancia");
+  const occupa = (s) => { for (const b of pulsanti) b.disabled = s || !!b.dataset.bloccato; ferma.hidden = !s; };
+
+  async function segui(nome) {
+    riquadro.hidden = false;
+    titolo.textContent = nome;
+    stato.className = "esito";
+    stato.textContent = "in corso";
+    uscita.textContent = "";
+    occupa(true);
+    try {
+      const r = await fetch("/admin/conoscenza/flusso");
+      if (r.redirected) { location.href = "/admin/accesso"; return; }
+      const lettore = r.body.getReader();
+      const dec = new TextDecoder();
+      let resto = "";
+      for (;;) {
+        const { value, done } = await lettore.read();
+        if (done) break;
+        resto += dec.decode(value, { stream: true });
+        let i;
+        while ((i = resto.indexOf("\n\n")) >= 0) {
+          const blocco = resto.slice(0, i);
+          resto = resto.slice(i + 2);
+          if (!blocco.startsWith("data:")) continue;
+          const ev = JSON.parse(blocco.slice(5));
+          if (ev.type === "riga") {
+            uscita.textContent += ev.testo + "\n";
+            const pre = uscita.parentElement;
+            pre.scrollTop = pre.scrollHeight;
+          } else if (ev.type === "fine") {
+            stato.textContent = `${ev.esito}, ${ev.secondi} s`;
+            stato.className = "esito " + (ev.esito === "riuscito" ? "risposta" : ev.esito === "fermato" ? "ripiego" : "errore");
+          }
+        }
+      }
+    } catch (err) {
+      stato.textContent = "la pagina ha perso il collegamento: ricaricala";
+      stato.className = "esito errore";
+    } finally {
+      occupa(false);
+    }
+  }
+
+  for (const b of pulsanti) b.addEventListener("click", async () => {
+    if (b.dataset.modello && !confirm(
+      "«" + b.dataset.titolo + "» usa il modello e può durare a lungo, e scrive nella wiki del pack. " +
+      "Conviene lanciare prima «Stima del tempo». Partire adesso?")) return;
+    const r = await fetch("/admin/conoscenza/lavoro/" + b.dataset.lavoro, { method: "POST" });
+    if (r.redirected) { location.href = "/admin/accesso"; return; }
+    if (!r.ok) {
+      const d = await r.json().catch(() => ({}));
+      alert(d.detail || ("Il lavoro non è partito: " + r.status));
+      return;
+    }
+    segui(b.dataset.titolo);
+  });
+
+  ferma.addEventListener("click", () => fetch("/admin/conoscenza/ferma", { method: "POST" }));
+
+  const corrente = document.getElementById("lavori").dataset.corrente;
+  if (corrente) segui(document.getElementById("lavori").dataset.titoloCorrente);
+})();
+</script>
+{% endblock %}

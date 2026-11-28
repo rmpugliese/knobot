@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% set sezione = "conoscenza" %}
+{% block titolo %}Come si scrive la wiki{% endblock %}
+{% block contenuto %}
+<p class="nota"><a href="/admin/conoscenza#da-zero">← Una wiki da zero</a></p>
+<h1>Come si scrive la wiki</h1>
+<p class="nota">I testi che il modello legge quando distilla le sorgenti in pagine, dopo le regole
+del motore. Non cambiano le risposte di oggi: valgono dalla prossima distillazione, quindi si
+scrivono prima del passo 4.</p>
+
+{% if fatto == "salvato" %}<p class="fatto" role="status">Salvato: vale dalla prossima distillazione.</p>{% endif %}
+{% if problemi %}<div class="errore" role="alert">Non salvato:
+  <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+<form method="post" action="/admin/conoscenza/redazione" class="riquadro modulo-server">
+  <label>L'opera <span class="nota">una frase: che wiki è e per chi, come «la wiki di un'associazione,
+    letta dai suoi soci e da chi vuole iscriversi». Si scrive in <code>pack.json</code> · redazione.opera</span>
+    <input name="opera" value="{{ opera }}"></label>
+  {% for t in testi %}
+  <label><code>{{ t.file }}</code> <span class="nota">{{ t.spiega }}</span>
+    <textarea name="file:{{ t.file }}" rows="{{ [t.testo.count('\n') + 2, 6] | max }}">{{ t.testo }}</textarea></label>
+  {% else %}
+  <p class="nota">Il pack non dichiara file di redazione: valgono solo le regole del motore.</p>
+  {% endfor %}
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+{% endblock %}

@@ -1,0 +1,225 @@
+{% extends "base.html" %}
+{% set sezione = "grafo" %}
+{% block titolo %}Grafo della wiki{% endblock %}
+{% block contenuto %}
+<h1>Il grafo della wiki</h1>
+<p class="nota">Un punto per ogni pagina, una linea per ogni rimando fra due pagine; i punti più
+grandi sono le pagine più collegate. I cerchi vuoti sono voci della mappa che nessuna pagina ha
+ancora riempito. Trascina per spostare la vista, usa la rotella per ingrandire, passa su un punto
+per leggerne il nome e fai clic per aprire la pagina.</p>
+
+<div class="grafo-comandi">
+  <label class="grafo-cerca">Cerca una pagina
+    <input id="cerca" type="search" list="nomi" placeholder="nome o slug" autocomplete="off"></label>
+  <datalist id="nomi"></datalist>
+  <div id="legenda" class="legenda" role="group" aria-label="Famiglie da mostrare"></div>
+</div>
+<div class="grafo-tela" id="tela-box">
+  <canvas id="tela" aria-label="Grafo delle pagine della wiki"></canvas>
+  <div id="etichetta" class="grafo-etichetta" hidden></div>
+  <p id="stato" class="nota grafo-stato" aria-live="polite">Disegno il grafo…</p>
+</div>
+<p class="nota" id="conti"></p>
+
+<script>
+(() => {
+  const COLORI = ["#3a6fb0", "#c0612b", "#2f8a5a", "#8a4fb0", "#b03a5b", "#6b7a1f", "#1f8a8a", "#7a5a3a"];
+  const CENTRO = {{ centro | tojson }};
+  const tela = document.getElementById("tela"), box = document.getElementById("tela-box");
+  const ctx = tela.getContext("2d"), etichetta = document.getElementById("etichetta");
+  let nodi = [], archi = [], vicini = new Map(), colore = {}, spente = new Set();
+  let vista = { s: 1, x: 0, y: 0 }, scelto = null, sopra = null;
+
+  function disponi() {
+    // Fruchterman-Reingold, in fila: qualche centinaio di nodi in pochi decimi di secondo.
+    const n = nodi.length, k = 40, giri = 400, GRAVITA = 0.12, MOLLA = 0.15;
+    nodi.forEach((p, i) => { const a = i * 2.39996, r = 12 * Math.sqrt(i + 1); p.x = r * Math.cos(a); p.y = r * Math.sin(a); });
+    let t = 60;
+    for (let g = 0; g < giri; g++) {
+      for (const p of nodi) { p.dx = -p.x * GRAVITA; p.dy = -p.y * GRAVITA; }
+      for (let i = 0; i < n; i++) {
+        const a = nodi[i];
+        for (let j = i + 1; j < n; j++) {
+          const b = nodi[j];
+          let dx = a.x - b.x, dy = a.y - b.y, d2 = dx * dx + dy * dy || 0.01;
+          const f = (k * k) / d2;
+          a.dx += dx * f; a.dy += dy * f; b.dx -= dx * f; b.dy -= dy * f;
+        }
+      }
+      for (const [a, b] of archi) {
+        const dx = a.x - b.x, dy = a.y - b.y, d = Math.sqrt(dx * dx + dy * dy) || 0.01;
+        const f = MOLLA * d / k;
+        a.dx -= dx * f; a.dy -= dy * f; b.dx += dx * f; b.dy += dy * f;
+      }
+      for (const p of nodi) {
+        const d = Math.sqrt(p.dx * p.dx + p.dy * p.dy) || 1, m = Math.min(d, t);
+        p.x += (p.dx / d) * m; p.y += (p.dy / d) * m;
+      }
+      t = Math.max(1, t * 0.985);
+    }
+  }
+
+  function misura() {
+    const r = window.devicePixelRatio || 1, w = box.clientWidth, h = box.clientHeight;
+    tela.width = w * r; tela.height = h * r; tela.style.width = w + "px"; tela.style.height = h + "px";
+    ctx.setTransform(r, 0, 0, r, 0, 0);
+  }
+
+  let inquadrato = false;
+  function inquadra() {
+    const xs = nodi.map(p => p.x), ys = nodi.map(p => p.y);
+    const w = box.clientWidth, h = box.clientHeight;
+    // Una pagina aperta in una scheda nascosta ha la tela a zero: inquadrare
+    // li' metterebbe tutti i punti uno sopra l'altro. Si aspetta lo spazio.
+    if (!w || !h) return;
+    inquadrato = true;
+    const lx = Math.max(...xs) - Math.min(...xs) || 1, ly = Math.max(...ys) - Math.min(...ys) || 1;
+    vista.s = Math.min(w / lx, h / ly) * 0.9;
+    vista.x = w / 2 - vista.s * (Math.min(...xs) + lx / 2);
+    vista.y = h / 2 - vista.s * (Math.min(...ys) + ly / 2);
+  }
+
+  const visibile = p => !spente.has(p.famiglia) && !(p.mancante && spente.has("__mancanti"));
+  const raggio = p => 3 + Math.sqrt(p.rimandi) * 1.6;
+  const schermo = p => [p.x * vista.s + vista.x, p.y * vista.s + vista.y];
+
+  function disegna() {
+    const w = box.clientWidth, h = box.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    const fuoco = scelto || sopra, attorno = fuoco ? vicini.get(fuoco) : null;
+    for (const [a, b] of archi) {
+      if (!visibile(a) || !visibile(b)) continue;
+      const acceso = fuoco && (a === fuoco || b === fuoco);
+      ctx.strokeStyle = acceso ? "rgba(21,23,28,.55)" : fuoco ? "rgba(21,23,28,.04)" : "rgba(21,23,28,.12)";
+      ctx.lineWidth = acceso ? 1.4 : 0.8;
+      ctx.setLineDash(b.mancante ? [3, 3] : []);
+      const [ax, ay] = schermo(a), [bx, by] = schermo(b);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    }
+    ctx.setLineDash([]);
+    for (const p of nodi) {
+      if (!visibile(p)) continue;
+      const [x, y] = schermo(p), r = raggio(p) * Math.max(0.7, Math.min(vista.s, 2.5));
+      const spento = fuoco && p !== fuoco && !(attorno && attorno.has(p));
+      ctx.globalAlpha = spento ? 0.18 : 1;
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2);
+      if (p.mancante) { ctx.fillStyle = "#ffffff"; ctx.fill(); ctx.strokeStyle = colore[p.famiglia]; ctx.lineWidth = 1.5; ctx.stroke(); }
+      else { ctx.fillStyle = colore[p.famiglia]; ctx.fill(); }
+      if (p === fuoco) { ctx.strokeStyle = "#15171c"; ctx.lineWidth = 2; ctx.stroke(); }
+      if (p === fuoco || (attorno && attorno.has(p) && vista.s > 1.2)) {
+        ctx.fillStyle = "#15171c"; ctx.font = "12px system-ui, sans-serif";
+        ctx.fillText(p.nome, x + r + 3, y + 4);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function trova(ex, ey) {
+    let meglio = null, dist = 12;
+    for (const p of nodi) {
+      if (!visibile(p)) continue;
+      const [x, y] = schermo(p), d = Math.hypot(x - ex, y - ey) - raggio(p);
+      if (d < dist) { dist = d; meglio = p; }
+    }
+    return meglio;
+  }
+
+  function centra(p) {
+    scelto = p;
+    vista.s = Math.max(vista.s, 2);
+    vista.x = box.clientWidth / 2 - p.x * vista.s; vista.y = box.clientHeight / 2 - p.y * vista.s;
+    disegna();
+  }
+
+  function legenda(dati) {
+    const el = document.getElementById("legenda"), quanti = {};
+    nodi.forEach(p => quanti[p.famiglia] = (quanti[p.famiglia] || 0) + 1);
+    const voce = (chiave, testo, segno) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "legenda-voce"; b.setAttribute("aria-pressed", "true");
+      b.innerHTML = segno; b.append(" " + testo);
+      b.addEventListener("click", () => {
+        if (spente.has(chiave)) spente.delete(chiave); else spente.add(chiave);
+        b.setAttribute("aria-pressed", spente.has(chiave) ? "false" : "true");
+        if (scelto && !visibile(scelto)) scelto = null;
+        disegna();
+      });
+      el.append(b);
+    };
+    dati.famiglie.forEach(f => voce(f, `${f} (${quanti[f]})`, `<span class="pallino" style="background:${colore[f]}"></span>`));
+    const mancanti = nodi.filter(p => p.mancante).length;
+    if (mancanti) voce("__mancanti", `voci della mappa non scritte (${mancanti})`, `<span class="pallino vuoto"></span>`);
+  }
+
+  let premuto = null, mosso = false;
+  tela.addEventListener("mousedown", e => { premuto = [e.offsetX, e.offsetY, vista.x, vista.y]; mosso = false; });
+  window.addEventListener("mouseup", () => { premuto = null; tela.classList.remove("trascina"); });
+  tela.addEventListener("mousemove", e => {
+    if (premuto) {
+      const dx = e.offsetX - premuto[0], dy = e.offsetY - premuto[1];
+      if (Math.abs(dx) + Math.abs(dy) > 3) { mosso = true; tela.classList.add("trascina"); }
+      vista.x = premuto[2] + dx; vista.y = premuto[3] + dy; disegna(); return;
+    }
+    const p = trova(e.offsetX, e.offsetY);
+    if (p !== sopra) { sopra = p; disegna(); }
+    tela.style.cursor = p ? "pointer" : "grab";
+    if (p) {
+      etichetta.hidden = false;
+      etichetta.textContent = `${p.nome} · ${p.tipo} · ${p.rimandi} rimandi${p.mancante ? " · non ancora scritta" : ""}`;
+      etichetta.style.left = e.offsetX + 14 + "px"; etichetta.style.top = e.offsetY + 10 + "px";
+    } else etichetta.hidden = true;
+  });
+  tela.addEventListener("mouseleave", () => { sopra = null; etichetta.hidden = true; disegna(); });
+  tela.addEventListener("click", e => {
+    if (mosso) return;
+    const p = trova(e.offsetX, e.offsetY);
+    if (!p) { scelto = null; disegna(); return; }
+    if (p.mancante) { centra(p); return; }
+    location.href = "/admin/conoscenza/pagina/" + encodeURIComponent(p.id);
+  });
+  tela.addEventListener("wheel", e => {
+    e.preventDefault();
+    const f = Math.exp(-e.deltaY * 0.0015), s = Math.min(12, Math.max(0.1, vista.s * f)), q = s / vista.s;
+    vista.x = e.offsetX - (e.offsetX - vista.x) * q; vista.y = e.offsetY - (e.offsetY - vista.y) * q; vista.s = s;
+    disegna();
+  }, { passive: false });
+  new ResizeObserver(() => {
+    if (!nodi.length) return;
+    misura();
+    if (!inquadrato) { inquadra(); const c = CENTRO && nodi.find(n => n.id === CENTRO); if (c) { centra(c); return; } }
+    disegna();
+  }).observe(box);
+
+  const cerca = document.getElementById("cerca");
+  cerca.addEventListener("change", () => {
+    const q = cerca.value.trim().toLowerCase();
+    if (!q) return;
+    const p = nodi.find(n => n.nome.toLowerCase() === q || n.id === q)
+           || nodi.find(n => n.nome.toLowerCase().includes(q) || n.id.includes(q));
+    if (p) { spente.delete(p.famiglia); if (p.mancante) spente.delete("__mancanti"); centra(p); }
+  });
+
+  fetch("/admin/conoscenza/grafo.json", { credentials: "same-origin" }).then(r => r.json()).then(dati => {
+    nodi = dati.nodi;
+    const per = new Map(nodi.map(p => [p.id, p]));
+    archi = dati.archi.map(([a, b]) => [per.get(a), per.get(b)]);
+    nodi.forEach(p => vicini.set(p, new Set()));
+    archi.forEach(([a, b]) => { vicini.get(a).add(b); vicini.get(b).add(a); });
+    dati.famiglie.forEach((f, i) => colore[f] = COLORI[i % COLORI.length]);
+    document.getElementById("nomi").innerHTML = "";
+    nodi.forEach(p => { const o = document.createElement("option"); o.value = p.nome; document.getElementById("nomi").append(o); });
+    const scritte = nodi.filter(p => !p.mancante).length;
+    document.getElementById("conti").textContent =
+      `${scritte} pagine, ${nodi.length - scritte} voci della mappa ancora da scrivere, ${archi.length} rimandi.`;
+    if (!nodi.length) { document.getElementById("stato").textContent = "La wiki è vuota: ancora niente da disegnare."; return; }
+    const t0 = performance.now();
+    disponi(); misura(); inquadra();
+    document.getElementById("stato").remove();
+    legenda(dati);
+    const c = CENTRO && per.get(CENTRO);
+    if (c) centra(c); else disegna();
+    console.debug(`grafo: ${nodi.length} nodi disposti in ${Math.round(performance.now() - t0)} ms`);
+  }).catch(() => { document.getElementById("stato").textContent = "Il grafo non si è caricato: ricarica la pagina."; });
+})();
+</script>
+{% endblock %}

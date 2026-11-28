@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% set sezione = "grafo" %}
+{% block titolo %}{{ p.nome }}{% endblock %}
+{% block contenuto %}
+<p class="nota"><a href="/admin/conoscenza/grafo?centro={{ p.slug | urlencode }}">← Torna al grafo, su questa pagina</a></p>
+<h1>{{ p.nome }}</h1>
+<p class="pagina-dati">
+  <span class="etichetta">{{ p.tipo }}</span>
+  {% if famiglia and famiglia != p.tipo %}<span class="etichetta">{{ famiglia }}</span>{% endif %}
+  <span class="nota"><code>{{ p.slug }}</code>{% if p.aggiornata %} · aggiornata il {{ p.aggiornata }}{% endif %}
+  · {{ p.fonti | length }} {{ "sorgente" if p.fonti | length == 1 else "sorgenti" }}</span>
+</p>
+
+<div class="pagina-e-citazioni">
+  <article class="riquadro pagina-wiki">
+    {% for titolo, html in sezioni %}
+    <section>
+      <h2>{{ titolo }}</h2>
+      {{ html }}
+    </section>
+    {% else %}
+    <p class="vuoto">La pagina non ha sezioni scritte.</p>
+    {% endfor %}
+  </article>
+  <aside class="riquadro">
+    <h2>La citano</h2>
+    {% if citata_da %}
+    <ul class="citata-da">
+      {% for c in citata_da %}<li><a href="/admin/conoscenza/pagina/{{ c.slug }}">{{ c.nome }}</a> <span class="nota">{{ c.tipo }}</span></li>{% endfor %}
+    </ul>
+    {% else %}
+    <p class="nota">Nessuna pagina rimanda a questa.</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

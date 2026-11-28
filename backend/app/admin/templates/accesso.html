@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titolo %}Accesso{% endblock %}
+{% block contenuto %}
+<section class="riquadro accesso">
+  <img class="marchio-grande" src="/admin/static/knobot.svg" alt="" width="56" height="56">
+  <h1>Cruscotto knobot</h1>
+  <p class="nota">Il chatbot di <strong>{{ pack }}</strong>. Qui si leggono le conversazioni: serve il tuo accesso.</p>
+  {% if errore %}<p class="errore" role="alert">{{ errore }}</p>{% endif %}
+  <form method="post" action="/admin/accesso">
+    <label>Nome
+      <input name="utente" autocomplete="username" required autofocus>
+    </label>
+    <label>Password
+      <input name="password" type="password" autocomplete="current-password" required>
+    </label>
+    <button type="submit">Entra</button>
+  </form>
+</section>
+{% endblock %}

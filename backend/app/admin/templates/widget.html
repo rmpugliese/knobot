@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% set sezione = "widget" %}
+{% block titolo %}Widget{% endblock %}
+{% block contenuto %}
+<h1>Il widget</h1>
+<p class="nota">Il widget com'è adesso, servito dal backend: la bolla è in basso a destra.
+Le domande fatte qui sono conversazioni vere, con la quota dell'installazione, e finiscono
+nel registro come le altre. L'email, se la mandi, parte davvero, a meno che il server
+della posta non sia «cartella».</p>
+
+{% if fatto == "aspetto" %}<p class="fatto" role="status">Aspetto salvato: il widget qui sotto è già quello nuovo, e i siti lo vedono dalla prossima pagina che aprono.</p>
+{% elif fatto == "indirizzo" %}<p class="fatto" role="status">Indirizzo salvato: il codice per i siti qui sotto lo usa già.</p>{% endif %}
+
+{% if not installazioni %}
+<div class="errore" role="alert">Nessuna installazione attiva: il widget non ha un token con cui
+parlare. Creane una nella pagina <a href="/admin/installazioni">Installazioni</a>.</div>
+{% elif not compilato %}
+<div class="errore" role="alert">Il widget non è compilato. Compilalo con
+<code>npm --prefix widget run build</code> e ricarica questa pagina.</div>
+{% else %}
+{% if installazioni | length > 1 %}
+<form method="get" class="riquadro">
+  <label>Installazione
+    <select name="installazione" onchange="this.form.submit()">
+      {% for i in installazioni %}<option value="{{ i.name }}" {% if i.name == scelta.name %}selected{% endif %}>{{ i.name }}</option>{% endfor %}
+    </select>
+  </label>
+  <noscript><button type="submit">Usa questa</button></noscript>
+</form>
+{% endif %}
+<p><a href="/admin/widget/sito?installazione={{ scelta.name | urlencode }}" target="_blank" rel="noopener">Apri la pagina di prova</a>:
+una pagina finta di sito con il widget sopra, per vederlo com'è su un sito vero.</p>
+{% endif %}
+
+{% set a = aspetto_scritto or aspetto %}
+<form method="post" action="/admin/widget/aspetto" class="riquadro modulo-server" id="aspetto">
+  <h2>L'aspetto</h2>
+  <p class="nota">Vale per tutti i siti di questo pack, e si scrive in <code>pack.json</code>.
+  Un campo vuoto usa il valore di partenza del widget. Per cambiarlo su un sito soltanto ci
+  sono gli attributi <code>data-*</code> del codice (<code>docs/wordpress.md</code>).</p>
+  {% if problemi_aspetto %}<div class="errore" role="alert">Non salvato:
+    <ul>{% for p in problemi_aspetto %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  <input type="hidden" name="installazione" value="{{ scelta.name if scelta else '' }}">
+  <label>Nome dell'assistente <span class="nota">nell'intestazione del pannello</span>
+    <input name="nome" value="{{ a.nome or '' }}" placeholder="Assistente"></label>
+  <label>Sottotitolo <span class="nota">la riga sotto il nome</span>
+    <input name="sottotitolo" value="{{ a.sottotitolo or '' }}" placeholder="Le risposte vengono dalle nostre pagine"></label>
+  <label>Il pulsante <span class="nota">il testo della bolla che apre il pannello</span>
+    <input name="pulsante" value="{{ a.pulsante or '' }}" placeholder="Fai una domanda"></label>
+  <div class="colori">
+    <label>Colore <span class="nota">pulsante, intestazione, messaggi di chi scrive</span>
+      <input name="colore" type="color" value="{{ a.colore or '#3a4f7a' }}"></label>
+    <label>Colore del testo <span class="nota">sopra il colore</span>
+      <input name="colore_testo" type="color" value="{{ a.colore_testo or '#ffffff' }}"></label>
+    <p class="campione" aria-live="polite"><span class="campione-bolla">{{ a.pulsante or "Fai una domanda" }}</span>
+      <span class="campione-contrasto nota"></span></p>
+  </div>
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+
+{% if scelta %}
+<section class="riquadro" id="codice">
+  <h2>Il codice per un sito</h2>
+  <p class="nota">Con l'installazione <strong>{{ scelta.name }}</strong>. Si incolla nelle pagine
+  del sito, prima di <code>&lt;/body&gt;</code>. Il sito deve essere fra le origini
+  dell'installazione{% if scelta.origins %}: oggi sono {{ scelta.origins | join(", ") }}{% endif %}.</p>
+  <pre><code id="snippet">{{ snippet }}</code></pre>
+  <div class="azioni"><button type="button" class="secondario" id="copia">Copia</button>
+    <span class="nota" id="copiato" aria-live="polite"></span></div>
+
+  <form method="post" action="/admin/widget/indirizzo" class="modulo-server">
+    <input type="hidden" name="installazione" value="{{ scelta.name }}">
+    <label>L'indirizzo pubblico del backend <span class="nota">come lo raggiungono i siti, per
+      esempio https://chat.sito.it; si scrive nel <code>.env</code>
+      {% if not pubblico %}· non è impostato, e il codice usa l'indirizzo di questa pagina{% endif %}</span>
+      <input name="indirizzo" value="{{ pubblico }}" placeholder="https://chat.sito.it"></label>
+    {% if errore_indirizzo %}<div class="errore" role="alert">{{ errore_indirizzo }}</div>{% endif %}
+    <div class="azioni"><button type="submit" class="secondario">Salva l'indirizzo</button></div>
+  </form>
+</section>
+{% endif %}
+
+<script>
+(() => {
+  const f = document.getElementById("aspetto");
+  const lum = (h) => {
+    const c = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+  };
+  const aggiorna = () => {
+    const sf = f.colore.value, tx = f.colore_testo.value;
+    const [a, b] = [lum(sf), lum(tx)].sort((x, y) => y - x);
+    const r = (a + 0.05) / (b + 0.05);
+    const bolla = f.querySelector(".campione-bolla");
+    bolla.style.background = sf; bolla.style.color = tx;
+    bolla.textContent = f.pulsante.value || "Fai una domanda";
+    const ok = r >= {{ contrasto_minimo }};
+    const nota = f.querySelector(".campione-contrasto");
+    nota.textContent = `contrasto ${r.toFixed(1)}:1 — ` + (ok ? "si legge" : "troppo basso, ne serve almeno {{ contrasto_minimo }}:1");
+    nota.classList.toggle("errore-testo", !ok);
+  };
+  f.addEventListener("input", aggiorna);
+  aggiorna();
+  const copia = document.getElementById("copia");
+  if (copia) copia.addEventListener("click", async () => {
+    const testo = document.getElementById("snippet").textContent;
+    const esito = document.getElementById("copiato");
+    try { await navigator.clipboard.writeText(testo); esito.textContent = "Copiato."; }
+    catch { esito.textContent = "Non riesco a copiare: selezionalo e copialo a mano."; }
+  });
+})();
+</script>
+
+{% if scelta and compilato %}
+<script src="/widget/knobot.js"></script>
+<script>
+  window.Knobot.init({{ init | tojson }});
+</script>
+{% endif %}
+{% endblock %}

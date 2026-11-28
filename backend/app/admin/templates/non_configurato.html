@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titolo %}Da configurare{% endblock %}
+{% block contenuto %}
+<section class="riquadro accesso">
+  <h1>Il cruscotto non è ancora configurato</h1>
+  <p>Manca l'accesso dell'amministratore. Dalla cartella di knobot:</p>
+  <pre><code>.venv/bin/python -m backend.app.admin password</code></pre>
+  <p>Il comando chiede nome e password e stampa tre righe
+  (<code>ADMIN_UTENTE</code>, <code>ADMIN_PASSWORD_HASH</code>, <code>ADMIN_SEGRETO</code>)
+  da mettere nel <code>.env</code>. Poi si riavvia il backend.</p>
+</section>
+{% endblock %}

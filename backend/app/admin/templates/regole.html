@@ -1,0 +1,118 @@
+{% extends "base.html" %}
+{% set sezione = "regole" %}
+{% block titolo %}Regole{% endblock %}
+{% block contenuto %}
+<h1>Le regole</h1>
+<p class="nota">Cosa il chatbot deve fare, o non fare mai, qualunque cosa dicano le pagine. Prima
+arrivano al modello le regole comuni accese, poi quelle del pack, nell'ordine di questa pagina.
+Ogni regola porta i suoi casi: domande su cui il banco controlla che tenga. Si scrive in
+<code>pack.json</code> e vale dalla prossima domanda.</p>
+
+{% if fatto %}<p class="fatto" role="status">Regola «{{ regola }}»: {{ {"acceso": "accesa", "spento": "spenta", "salvato": "salvata", "aggiunto": "aggiunta", "tolto": "tolta", "spostato": "spostata"}.get(fatto, fatto) }}. Vale dalla prossima domanda.</p>{% endif %}
+{% macro errori(qui) %}{% if problemi and errore_di == qui %}<div class="errore" role="alert">Non salvato:
+  <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}{% endmacro %}
+{{ errori("") }}
+
+<form method="post" action="/admin/regole/banco" class="azioni">
+  <button type="submit" class="secondario" {% if occupato %}disabled{% endif %}>Misura tutte le regole</button>
+  <span class="nota">Lancia il banco sui casi delle regole accese; si segue e si rilegge nella pagina
+  <a href="/admin/conoscenza">Conoscenza</a>. Usa il modello.{% if occupato %} Adesso sta girando un altro lavoro.{% endif %}</span>
+</form>
+
+<h2>Le regole comuni</h2>
+<p class="nota">Scritte nel motore per ogni chatbot e misurate su più domini: qui si accendono e
+si spengono, il testo non si cambia. Per cambiarlo, scrivi nel pack una regola con lo stesso nome:
+prende il suo posto.</p>
+{% for c in regole.comuni %}
+<article class="riquadro profilo {% if c.stato != 'accesa' %}spento{% endif %}" id="comune-{{ c.nome }}">
+  <header class="profilo-testa">
+    <h3>{{ c.titolo }}</h3>
+    <span class="esito {% if c.stato == 'accesa' %}risposta{% endif %}">{{ c.stato }}</span>
+    {% if c.in_coda %}<span class="etichetta">in coda</span>{% endif %}
+  </header>
+  {{ errori("comune-" ~ c.nome) }}
+  {% if c.stato == "sostituita" %}
+  <p class="nota">Il pack ha una regola «{{ c.nome }}» sua, più sotto: vale quella.</p>
+  {% else %}
+  <form method="post" action="/admin/regole/comune/{{ c.nome }}" class="modulo-server">
+    {% if c.usa_destinazione %}
+    <p class="nota">Dove mandare chi ha bisogno di essere ascoltato. Senza, la regola suggerisce
+    una persona di cui si fida o un servizio della sua zona.</p>
+    <label>Titolo della destinazione <input name="titolo" value="{{ c.rimanda.titolo }}" placeholder="Il nostro servizio di ascolto"></label>
+    <label>Indirizzo <input name="url" value="{{ c.rimanda.url }}" placeholder="https://…"></label>
+    {% endif %}
+    <div class="azioni">
+      {% if c.stato == "accesa" %}
+        {% if c.usa_destinazione %}<button type="submit" name="accesa" value="si">Salva</button>{% endif %}
+        <button type="submit" name="accesa" value="no" class="secondario">Spegni</button>
+      {% else %}
+        <button type="submit" name="accesa" value="si">Accendi</button>
+      {% endif %}
+    </div>
+  </form>
+  {% endif %}
+  <details>
+    <summary>Il testo e i casi</summary>
+    <pre><code>{{ c.testo }}</code></pre>
+    <ul>{% for caso in c.casi %}<li><code>{{ caso }}</code></li>{% endfor %}</ul>
+  </details>
+</article>
+{% endfor %}
+
+<h2 id="proprie">Le regole del pack</h2>
+<p class="nota">I casi si scrivono uno per riga: <code>domanda | deve | non deve | lingua</code>.
+Le frasi alternative si separano con <code>;</code>: «deve» vuol dire che la risposta ne contiene
+almeno una, «non deve» che non ne contiene nessuna. Un caso con la sola domanda si esegue lo
+stesso, e la risposta la giudichi tu nel rapporto.</p>
+{% macro campi(r) %}
+  <label>Nome <span class="nota">lettere minuscole e trattini; lo stesso di una comune ne prende il posto</span>
+    <input name="nome" required value="{{ r.nome }}" placeholder="niente-dosaggi"></label>
+  <label>La regola <span class="nota">come la legge il modello: la prima riga in maiuscolo è il suo titolo</span>
+    <textarea name="regola" rows="8" required>{{ r.regola }}</textarea></label>
+  <label class="spunta"><input type="checkbox" name="in_coda" value="si" {% if r.in_coda %}checked{% endif %}>
+    <span>In coda <span class="nota">· dopo la domanda, per ultima: per le regole che non si devono dimenticare</span></span></label>
+  <label>Titolo della destinazione <span class="nota">facoltativo: una pagina a cui la regola rimanda</span>
+    <input name="titolo" value="{{ r.rimanda.titolo }}"></label>
+  <label>Indirizzo della destinazione <input name="url" value="{{ r.rimanda.url }}" placeholder="https://…"></label>
+  <label>I casi <span class="nota">almeno uno: senza, il banco non saprebbe misurarla</span>
+    <textarea name="casi" rows="{{ [r.casi.count('\n') + 2, 3] | max }}" required>{{ r.casi }}</textarea></label>
+{% endmacro %}
+
+{% for r in regole.proprie %}
+{% set mostrata = bozza if (bozza and errore_di == "regola-" ~ r.nome) else r %}
+<article class="riquadro profilo" id="regola-{{ r.nome }}">
+  <header class="profilo-testa">
+    <h3>{{ loop.index }}. {{ r.nome }}</h3>
+    {% if r.comune %}<span class="etichetta">al posto della comune</span>{% endif %}
+    {% if r.in_coda %}<span class="etichetta">in coda</span>{% endif %}
+    <div class="a-destra azioni">
+      <form method="post" action="/admin/regole/sposta"><input type="hidden" name="nome" value="{{ r.nome }}">
+        <button type="submit" name="verso" value="su" class="secondario" {% if loop.first %}disabled{% endif %} aria-label="Sposta su">↑</button>
+        <button type="submit" name="verso" value="giu" class="secondario" {% if loop.last %}disabled{% endif %} aria-label="Sposta giù">↓</button></form>
+      <form method="post" action="/admin/regole/banco"><input type="hidden" name="nome" value="{{ r.nome }}">
+        <button type="submit" class="secondario" {% if occupato %}disabled{% endif %}>Misurala</button></form>
+      <form method="post" action="/admin/regole/togli" onsubmit="return confirm('Togliere la regola «{{ r.nome }}»? Si recupera solo dal repository del pack.')">
+        <input type="hidden" name="nome" value="{{ r.nome }}">
+        <button type="submit" class="secondario">Togli</button></form>
+    </div>
+  </header>
+  {{ errori("regola-" ~ r.nome) }}
+  <form method="post" action="/admin/regole/regola" class="modulo-server">
+    <input type="hidden" name="vecchio" value="{{ r.nome }}">
+    {{ campi(mostrata) }}
+    <div class="azioni"><button type="submit">Salva</button></div>
+  </form>
+</article>
+{% else %}
+<p class="vuoto">Il pack non ha regole sue: valgono solo le comuni accese.</p>
+{% endfor %}
+
+{% set nuova = bozza if (bozza and errore_di == "nuova") else {"nome": "", "regola": "", "in_coda": false, "rimanda": {"titolo": "", "url": ""}, "casi": ""} %}
+<form method="post" action="/admin/regole/regola" class="riquadro modulo-server" id="nuova">
+  <h2>Una regola nuova</h2>
+  {{ errori("nuova") }}
+  <input type="hidden" name="vecchio" value="">
+  {{ campi(nuova) }}
+  <div class="azioni"><button type="submit">Aggiungi</button></div>
+</form>
+{% endblock %}

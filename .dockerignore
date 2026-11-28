@@ -1,0 +1,26 @@
+# Cio' che non entra mai nell'immagine: i segreti, i dati, i pack e le
+# cartelle del computer di chi sviluppa. L'immagine e' la stessa per tutti i
+# pack; cio' che e' di un'installazione sta nella sua cartella dati.
+.git
+.env
+.env.*
+!.env.example
+installations.json
+logs/
+dati/
+wiki/
+packs/
+prototype/
+specs/
+docs/
+deploy/
+misure/
+.venv/
+**/__pycache__/
+**/*.pyc
+.pytest_cache/
+widget/node_modules/
+widget/dist/
+**/.DS_Store
+anteprima-*.html
+*.zip

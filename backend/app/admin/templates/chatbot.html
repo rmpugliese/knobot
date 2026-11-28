@@ -1,0 +1,165 @@
+{% extends "base.html" %}
+{% set sezione = "chatbot" %}
+{% block titolo %}Chatbot{% endblock %}
+{% block contenuto %}
+<h1>Il chatbot</h1>
+<p class="nota">Cosa si legge prima di scrivere, cosa si legge quando non c'è una risposta
+verificabile, e in che lingua si risponde quando non si capisce. Si scrive in
+<code>pack.json</code> e vale dalla prossima domanda, senza riavviare.</p>
+
+{% if da_riempire %}
+<section class="riquadro" id="da-riempire">
+  <h2>Cosa resta da riempire</h2>
+  <p class="nota">Le parti fra <code>[[</code> e <code>]]</code> che il modello di partenza ha
+  lasciato da scrivere: {{ da_riempire | length }}. Finché ci sono, il chatbot le dice così come sono.</p>
+  {% for file, parti in da_riempire | groupby("file") %}
+  <h3><code>{{ file }}</code></h3>
+  <ul class="da-riempire">
+    {% for d in parti %}<li><span class="nota">{{ d.dove }}</span> «{{ d.testo }}»
+      {% if d.link %}· <a href="{{ d.link }}">cambialo qui</a>{% else %}<span class="nota">· nel file</span>{% endif %}</li>
+    {% endfor %}
+  </ul>
+  {% endfor %}
+</section>
+{% endif %}
+
+{% if fatto == "testi" %}<p class="fatto" role="status">Salvato: vale dalla prossima domanda.</p>{% endif %}
+
+{% set t = scritto or testi %}
+{% set nomi = {"it": "italiano", "en": "inglese", "es": "spagnolo", "fr": "francese", "de": "tedesco", "pt": "portoghese", "nl": "olandese"} %}
+<form method="post" action="/admin/chatbot/testi" class="riquadro modulo-server" id="testi">
+  <h2>I testi</h2>
+  {% if problemi %}<div class="errore" role="alert">Non salvato:
+    <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  <label>Il saluto <span class="nota">la prima riga nel pannello, prima di scrivere; vuoto, il widget dice «Ciao. Scrivimi pure una domanda.»</span>
+    <textarea name="saluto" rows="2">{{ t.saluto }}</textarea></label>
+  <label>La risposta di ripiego <span class="nota">si legge quando la verifica delle citazioni scarta la risposta due volte; vuota, il motore usa la sua. È il posto per un numero di emergenza, se il sito ne ha bisogno</span>
+    <textarea name="ripiego" rows="4">{{ t.ripiego }}</textarea></label>
+  {% if testi.lingue %}
+  <label>La lingua predefinita <span class="nota">quella della wiki: si risponde in questa quando la domanda è troppo corta per capire in che lingua è scritta</span>
+    <select name="predefinita">
+      {% for c in testi.lingue %}<option value="{{ c }}" {% if c == t.predefinita %}selected{% endif %}>{{ nomi.get(c, c) }} ({{ c }})</option>{% endfor %}
+    </select></label>
+  {% endif %}
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+{% set a = avvisi_scritti or avvisi %}
+<form method="post" action="/admin/chatbot/avvisi" class="riquadro modulo-server" id="avvisi">
+  <h2>Gli avvisi</h2>
+  <p class="nota">Chi scrive al chatbot deve sapere che parla con un'intelligenza artificiale, che può
+  sbagliare, dove girano i modelli e cosa succede a ciò che scrive. Lo chiedono l'AI Act
+  (<a href="https://eur-lex.europa.eu/eli/reg/2024/1689/oj" target="_blank" rel="noopener">regolamento UE 2024/1689</a>,
+  articolo 50) e la <a href="https://www.normattiva.it/uri-res/N2Ls?urn:nir:stato:legge:2025-09-23;132" target="_blank" rel="noopener">legge
+  132/2025</a>, oltre al GDPR. I testi li scrive chi gestisce il chatbot: qui ci sono le indicazioni e i fatti
+  che la piattaforma conosce, non un parere legale. Si leggono nel widget, nella pagina
+  «Informazioni e privacy», sempre raggiungibile.</p>
+  {% if fatto == "avvisi" %}<p class="fatto" role="status">Salvato: vale dalla prossima apertura del widget.</p>{% endif %}
+  {% if problemi_avvisi %}<div class="errore" role="alert">Non salvato:
+    <ul>{% for p in problemi_avvisi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+  <label>L'avvertenza <span class="nota">una riga sotto il saluto, una volta sola, e di nuovo nella pagina
+    Informazioni. Deve dire che è un sistema di intelligenza artificiale e che può sbagliare; se serve, a chi
+    rivolgersi per le decisioni. Per esempio: «Questo assistente è un sistema di intelligenza artificiale:
+    risponde a partire dalle pagine del sito e può sbagliare.»</span>
+    <textarea name="avvertenza" rows="3">{{ a.avvertenza }}</textarea></label>
+
+  <div class="campo-letto">
+    <strong>Dove girano i modelli</strong>
+    <span class="nota">non si scrive qui: viene dal profilo del modello, e cambia da solo quando cambia il profilo.</span>
+    <ul>
+      {% for m in modelli %}<li>{{ "Il chatbot" if m.uso == "chatbot" else "La wiki e la valutazione" }}:
+        {% if m.fornitore and m.paese %}{{ m.fornitore }}, {{ m.paese }}{% else %}<strong>il profilo
+        {{ m.profilo or "(nessuno)" }} non lo dice</strong>{% endif %}</li>
+      {% else %}<li><strong>Nessun profilo del modello:</strong> scegline uno nella pagina Modello.</li>{% endfor %}
+    </ul>
+    <a href="/admin/modello">Cambialo nella pagina Modello</a>
+  </div>
+
+  <label>L'informativa breve <span class="nota">poche righe: cosa si conserva, per quanto, chi lo legge e a
+    chi scrivere per i propri dati. L'informativa completa sta sul sito.</span>
+    <textarea name="privacy" rows="5">{{ a.privacy }}</textarea></label>
+  <details class="fatti">
+    <summary>Cosa fa la piattaforma, da riportare</summary>
+    <ul>
+      <li>Si conservano la domanda e la risposta, per {{ log_giorni }} giorni, poi si cancellano da sole.</li>
+      <li>Non si conservano l'indirizzo IP né il browser di chi scrive.</li>
+      <li>Nel browser resta solo un identificativo casuale della conversazione, che sparisce chiudendo la
+        scheda. Nessun cookie.</li>
+      <li>Le conversazioni le legge solo chi ha accesso al cruscotto, per migliorare le risposte; quando si
+        valutano, alcune passano dal modello della wiki.</li>
+      <li>Chi scrive può chiedere copia delle sue conversazioni, o la loro cancellazione: si fa dalla pagina
+        Richieste degli interessati.</li>
+    </ul>
+    <p class="nota">Manca ciò che la piattaforma non sa: chi è il titolare del trattamento, e a chi si scrive.</p>
+  </details>
+
+  <label>L'informativa completa <span class="nota">l'indirizzo della pagina privacy del sito, intero. Si apre
+    in una scheda nuova. La pagina va aggiornata con una sezione sul chatbot.</span>
+    <input name="privacy_link" value="{{ a.privacy_link }}" placeholder="https://www.sito.it/privacy/"></label>
+
+  <label>Altro <span class="nota">facoltativo: ciò che la piattaforma non sa e chi legge deve sapere. Per
+    esempio un servizio esterno che riceve una parte della conversazione, e dove gira.</span>
+    <textarea name="altro" rows="3">{{ a.altro }}</textarea></label>
+
+  <div class="azioni"><button type="submit">Salva gli avvisi</button></div>
+</form>
+
+<form method="post" action="/admin/chatbot/parametri" class="riquadro modulo-server" id="parametri">
+  <h2>Come cerca</h2>
+  <p class="nota">Pochi numeri, quelli che cambiano qualcosa che si vede. Gli altri stanno in
+  <code>pack.json</code> e si tarano con il banco: dopo un cambio qui, conviene rimisurare.</p>
+  {% if fatto == "parametri" %}<p class="fatto" role="status">Salvato: vale dalla prossima domanda.</p>{% endif %}
+  {% if problemi_parametri %}<div class="errore" role="alert">Non salvato:
+    <ul>{% for p in problemi_parametri %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  {% for v in parametri %}
+  <label>{{ v.p.titolo }} <span class="nota">{{ v.p.spiega }} Da {{ v.p.minimo }} a {{ v.p.massimo }};
+    il motore parte da {{ v.p.partenza }}.</span>
+    <input name="{{ v.p.chiave }}" type="number" min="{{ v.p.minimo }}" max="{{ v.p.massimo }}" required
+      value="{{ (parametri_scritti or {}).get(v.p.chiave, v.valore) }}"></label>
+  {% endfor %}
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+<form method="post" action="/admin/chatbot/sinonimi" class="riquadro modulo-server" id="sinonimi">
+  <h2>I sinonimi della ricerca</h2>
+  <p class="nota">La ricerca trova le pagine per parole: una parola della domanda che le pagine non usano
+  non trova niente. Qui si dice che una parola cerca anche altre. Chi scrive dà del voi e il sito parla
+  con il noi, così «siete: siamo» fa trovare «Chi siamo» a chi chiede «chi siete?». Una riga per parola,
+  come <code>parola: sinonimo, sinonimo</code>. Vale dalla prossima domanda.</p>
+  {% if fatto == "sinonimi" %}<p class="fatto" role="status">Salvato: vale dalla prossima domanda.</p>{% endif %}
+  {% if problemi_sinonimi %}<div class="errore" role="alert">Non salvato:
+    <ul>{% for p in problemi_sinonimi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  <label>I sinonimi <textarea name="sinonimi" rows="8">{{ sinonimi_scritti if sinonimi_scritti is defined else sinonimi }}</textarea></label>
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+<form method="post" action="/admin/chatbot/vocabolario" class="riquadro modulo-server" id="vocabolario">
+  <h2>Il vocabolario</h2>
+  <p class="nota">Le parole di questo chatbot: il nome del sito e dell'organizzazione, i termini del
+  dominio, l'indirizzo. Non cambiano le risposte: il controllo del pack verifica che il motore non
+  ne usi nessuna, così lo stesso motore resta buono per ogni chatbot. Una per riga.</p>
+  {% if fatto == "vocabolario" %}<p class="fatto" role="status">Salvato.</p>{% endif %}
+  {% if problemi_vocabolario %}<div class="errore" role="alert">Non salvato:
+    <ul>{% for p in problemi_vocabolario %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  <label>Le parole <textarea name="vocabolario" rows="6" required>{{ vocabolario_scritto if vocabolario_scritto is defined else vocabolario }}</textarea></label>
+  <div class="azioni"><button type="submit">Salva</button></div>
+</form>
+<section class="riquadro" id="pack">
+  <h2>Il pack intero</h2>
+  <p class="nota">Tutto il chatbot in un archivio: testi, prompt, sorgenti e la wiki già distillata.</p>
+  {% if fatto == "pack" %}<p class="fatto" role="status">Il pack nuovo è installato: il servizio sta
+    ripartendo per caricarlo. Fra qualche secondo ricarica la pagina. Quello di prima è in
+    <code>pack-precedente.zip</code>, nella cartella dati.</p>{% endif %}
+  {% if problemi_pack %}<div class="errore" role="alert">Non importato:
+    <ul>{% for p in problemi_pack %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+  <p><a href="/admin/pack.zip">Scarica il pack com'è adesso</a>
+  <span class="nota">· per riportarlo sul tuo computer, o tenerne una copia</span></p>
+  <form method="post" action="/admin/chatbot/pack" enctype="multipart/form-data" class="modulo-server">
+    <h3>Importa un pack</h3>
+    <p class="nota">Un archivio preparato sul tuo computer con
+    <code>.venv/bin/python -m backend.app.pack archivio ../pack-nome</code>. Prende il posto di quello di
+    adesso, comprese le modifiche fatte da qui: se servono, scaricalo prima. Si controlla prima di
+    installarlo, e il servizio riparte.</p>
+    <label>Archivio <input type="file" name="pack" accept=".zip,application/zip" required></label>
+    <div class="azioni"><button type="submit">Importa e riparti</button></div>
+  </form>
+</section>
+{% endblock %}

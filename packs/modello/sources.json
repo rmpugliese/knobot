@@ -1,0 +1,26 @@
+{
+  "//": "Da dove vengono le sorgenti: il sito WordPress del chatbot. Si cambia l'indirizzo e le classificazioni.",
+  "site": "https://[[indirizzo-del-sito]]",
+  "output_dir": "wiki/sources",
+  "other_language_markers": [
+    "/en/"
+  ],
+  "types": {
+    "posts": "articolo",
+    "pages": "pagina"
+  },
+  "exclude_slugs": [],
+  "nature_by_title": {},
+  "nature_by_type": {
+    "pages": "istituzionale"
+  },
+  "nature_by_category": {},
+  "default_nature": "divulgativo",
+  "noise_selectors": [
+    "script",
+    "style",
+    "nav",
+    "form",
+    "footer"
+  ]
+}

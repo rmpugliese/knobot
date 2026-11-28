@@ -1,0 +1,217 @@
+{% extends "base.html" %}
+{% set sezione = "sorgenti" %}
+{% block titolo %}Sorgenti{% endblock %}
+{% block contenuto %}
+<h1>Le sorgenti</h1>
+<p class="nota">Da quale sito vengono le pagine che il chatbot conosce, quali contenuti
+si importano e come si classificano. Si scrive in <code>sources.json</code>; le parti tecniche,
+come la cartella delle sorgenti e i pezzi del tema da scartare, restano nel file.</p>
+
+{% if fatto == "salvato" %}<p class="fatto" role="status">Salvato. Vale dalla prossima importazione:
+la trovi nella pagina <a href="/admin/conoscenza#lavoro-importa">Conoscenza</a>, «Importa dal sito».
+Le sorgenti già importate tengono la natura che avevano.</p>{% endif %}
+{% if problemi %}<div class="errore" role="alert">Non salvato:
+  <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
+
+{% if prova_pagine %}
+<section class="riquadro" id="prova" aria-live="polite">
+  <h2>La prova del sito</h2>
+  {% if prova_pagine.errore %}
+  <div class="errore" role="alert">{{ prova_pagine.errore }}</div>
+  {% else %}
+  <p>{{ "La sitemap elenca" if prova_pagine.origine == "sitemap" else "L'elenco ha" }}
+    <strong>{{ prova_pagine.pagine }}</strong> {{ "pagina" if prova_pagine.pagine == 1 else "pagine" }}.
+    Ecco la prima che si legge, come diventa sorgente. Niente è stato salvato né importato.</p>
+  {% if prova_pagine.esclusi %}<p class="nota">Altre {{ prova_pagine.esclusi }} restano fuori, nei percorsi da escludere:
+    {% for p, n in prova_pagine.percorsi_esclusi %}<code>{{ p }}</code> {{ n }}{{ ", " if not loop.last }}{% endfor %}.</p>{% endif %}
+  {% if prova_pagine.percorsi | length > 1 %}<p class="nota">Le pagine che entrano, per percorso:
+    {% for p, n in prova_pagine.percorsi %}<code>{{ p }}</code> {{ n }}{{ ", " if not loop.last }}{% endfor %}.
+    Archivi di categorie, tag o autori si tolgono con i percorsi da escludere.</p>{% endif %}
+  {% for s in prova_pagine.saltate %}<p class="nota">Saltata: {{ s }}</p>{% endfor %}
+  {% set e = prova_pagine.esempio %}
+  <table class="tabella colonne">
+    <tr><th>Indirizzo</th><td><a href="{{ e.url }}" target="_blank" rel="noopener">{{ e.url }}</a></td></tr>
+    <tr><th>Titolo</th><td>{{ e.titolo }}</td></tr>
+    <tr><th>Natura, con le regole qui sotto</th><td>{{ e.natura }}</td></tr>
+    <tr><th>Parole</th><td>{{ e.parole }}</td></tr>
+  </table>
+  <details open><summary>Il testo, ripulito (l'inizio)</summary><pre class="testo-sorgente">{{ e.testo }}</pre></details>
+  <p class="nota">Se nel testo restano menu, piè di pagina o pubblicità, vanno aggiunti ai pezzi da scartare
+  (<code>noise_selectors</code> in <code>sources.json</code>).</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if prova %}
+<section class="riquadro" id="prova" aria-live="polite">
+  <h2>La prova del sito</h2>
+  {% if prova.errore %}
+  <div class="errore" role="alert">{{ prova.errore }}</div>
+  {% else %}
+  <p>{{ prova.sito }} risponde come un sito WordPress.
+    Contenuti pubblicati: {% for tipo, n in prova.totali.items() %}<strong>{{ n if n is not none else "?" }}</strong> di tipo <code>{{ tipo }}</code>{{ "," if not loop.last else "." }} {% endfor %}
+    Niente è stato salvato né importato.</p>
+  {% if prova.categorie %}
+  <table class="tabella colonne">
+    <thead><tr><th>Categoria</th><th>Contenuti</th><th>Natura, con le regole qui sotto</th></tr></thead>
+    <tbody>
+    {% for nome, n in prova.categorie %}
+      <tr><td>{{ nome }}</td><td class="numero-cella">{{ n }}</td>
+        <td>{% if classifica[nome] %}{{ classifica[nome] }}{% else %}<span class="nota">nessuna regola: la natura di partenza</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}<p class="nota">Il sito non ha categorie.</p>{% endif %}
+  {% endif %}
+</section>
+{% endif %}
+
+<form method="post" action="/admin/sorgenti" class="riquadro modulo-server" id="modulo">
+  <label>Da dove vengono le pagine
+    <select name="origine" id="origine">
+      {% for o, nome in [("wordpress", "un sito WordPress, dalla sua API"), ("sitemap", "un sito qualunque, dalla sua sitemap"), ("elenco", "un elenco di indirizzi, pagina per pagina")] %}
+      <option value="{{ o }}" {% if (valori.origine or "wordpress") == o %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+    </select></label>
+  <label>Il sito <span class="nota">l'indirizzo del sito, con il protocollo: è il dominio che la wiki può citare</span>
+    <input name="site" required value="{{ valori.site }}" placeholder="https://www.sito.it"></label>
+  <label data-origine="sitemap">La sitemap <span class="nota">di solito <code>/sitemap.xml</code> o
+    <code>/sitemap_index.xml</code>, scritta in <code>robots.txt</code>; un indice di sitemap va bene</span>
+    <input name="sitemap" value="{{ valori.sitemap }}" placeholder="https://www.sito.it/sitemap.xml"></label>
+  <label data-origine="elenco">Gli indirizzi <span class="nota">uno per riga, le pagine da importare</span>
+    <textarea name="indirizzi" rows="5">{{ valori.indirizzi }}</textarea></label>
+  <label data-origine="sitemap">I percorsi da escludere <span class="nota">uno per riga, come <code>/tag/</code>
+    o <code>/author/</code>: le pagine il cui indirizzo comincia così non si importano</span>
+    <textarea name="escludi_percorsi" rows="3">{{ valori.escludi_percorsi }}</textarea></label>
+  <div class="azioni">
+    <button type="submit" name="azione" value="prova" class="secondario" formnovalidate>Prova il sito</button>
+    <span class="nota">Con quello che è scritto qui, senza salvare: per WordPress quanti contenuti e quali
+    categorie; per gli altri quante pagine, e la prima scaricata e ripulita.</span>
+  </div>
+
+  <label data-origine="wordpress">I tipi di contenuto <span class="nota">uno per riga, <code>tipo: come si chiama</code>;
+    in WordPress <code>posts</code> sono gli articoli e <code>pages</code> le pagine</span>
+    <textarea name="types" rows="3">{{ valori.types }}</textarea></label>
+
+  <h2>La natura</h2>
+  <p class="nota">La natura dice come la wiki tratta un contenuto: un racconto
+  (<strong>testimonianza</strong>) resta il racconto di una persona e non diventa un consiglio; una
+  pagina <strong>istituzionale</strong> dice chi siete e cosa fate; un <strong>notiziario</strong> è
+  una serie di notizie distinte; il resto è <strong>divulgativo</strong>. Se più regole valgono per
+  lo stesso contenuto, vince la prima di quest'ordine: testimonianza, istituzionale, notiziario,
+  divulgativo.</p>
+  <label>La natura di partenza <span class="nota">quando nessuna regola dice altro</span>
+    <select name="default_nature">{% for n in nature %}<option {% if n == valori.default_nature %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+  <label data-origine="wordpress">Per tipo <span class="nota">una per riga, <code>tipo: natura</code></span>
+    <textarea name="nature_by_type" rows="2">{{ valori.nature_by_type }}</textarea></label>
+  <label data-origine="sitemap elenco">Per percorso <span class="nota">una per riga, <code>espressione: natura</code>,
+    sull'indirizzo della pagina: <code>/storie/: testimonianza</code>, <code>/chi-siamo: istituzionale</code></span>
+    <textarea name="nature_by_path" rows="3">{{ valori.nature_by_path }}</textarea></label>
+  <label data-origine="wordpress">Per categoria <span class="nota">una per riga, <code>categoria: natura</code>, con il nome come lo scrive il sito</span>
+    <textarea name="nature_by_category" rows="5">{{ valori.nature_by_category }}</textarea></label>
+  <label>Per titolo <span class="nota">una per riga, <code>espressione: natura</code>; per le serie che si
+    riconoscono dal titolo, come <code>novità della ricerca: notiziario</code>. Maiuscole e minuscole contano uguali</span>
+    <textarea name="nature_by_title" rows="2">{{ valori.nature_by_title }}</textarea></label>
+
+  <h2>Cosa non entra</h2>
+  <label>Le pagine escluse <span class="nota">una per riga, la parte finale dell'indirizzo (slug), come <code>newsletter</code></span>
+    <textarea name="exclude_slugs" rows="3">{{ valori.exclude_slugs }}</textarea></label>
+  <label>I segni di un'altra lingua <span class="nota">uno per riga: un contenuto il cui indirizzo li contiene non entra, come <code>/en/</code></span>
+    <textarea name="other_language_markers" rows="2">{{ valori.other_language_markers }}</textarea></label>
+
+  <div class="azioni"><button type="submit" name="azione" value="salva">Salva</button></div>
+</form>
+
+<script>
+(() => {
+  // Si vedono solo i campi dell'origine scelta; senza script si vedono tutti.
+  const scelta = document.getElementById("origine");
+  const mostra = () => document.querySelectorAll("[data-origine]").forEach(el => {
+    el.hidden = !el.dataset.origine.split(" ").includes(scelta.value);
+  });
+  scelta.addEventListener("change", mostra);
+  mostra();
+})();
+</script>
+
+<section class="riquadro" id="documenti">
+  <h2>Documenti PDF</h2>
+  <p class="nota">Guide, opuscoli, relazioni: un PDF caricato qui diventa sorgente come le pagine del sito.
+  Ogni capitolo del suo indice è una sorgente a sé, e la wiki lo cita alla pagina giusta. Un PDF fatto di
+  immagini, come una scansione, non ha testo da leggere e non si importa.</p>
+
+  {% set appena = (documenti | selectattr("file", "equalto", caricato) | list | first) if caricato else none %}
+  {% if appena %}<p class="fatto" role="status">Caricato «{{ appena.titolo }}»: {{ appena.pagine }} pagine,
+    {{ appena.capitoli }} {{ "capitolo" if appena.capitoli == 1 else "capitoli" }}. Per portarlo nella wiki:
+    <a href="/admin/conoscenza#lavoro-aggiorna">Conoscenza</a>, «Porta nella wiki ciò che è cambiato».</p>{% endif %}
+  {% if fatto == "tolto" %}<p class="fatto" role="status">Documento tolto, con le sue sorgenti. Le pagine
+    della wiki che lo citavano restano: il controllo segnala i collegamenti rimasti.</p>{% endif %}
+
+  {% if documenti %}
+  <div class="scorre">
+  <table class="tabella elenco">
+    <thead><tr><th>Documento</th><th>Pagine</th><th>Capitoli</th><th>Natura</th><th>Diritti</th><th></th></tr></thead>
+    <tbody>
+    {% for d in documenti %}
+    <tr><td>{% if d.apri %}<a href="{{ d.apri }}" target="_blank" rel="noopener">{{ d.titolo }}</a>{% else %}{{ d.titolo }}{% endif %}
+        <br><span class="nota"><code>{{ d.file }}</code> · caricato il {{ d.caricato }}{% if d.indirizzo %} · online{% endif %}</span></td>
+      <td class="numero-cella">{{ d.pagine }}</td><td class="numero-cella">{{ d.capitoli }}</td><td class="natura">{{ d.natura }}</td>
+      <td>{% if d.diritti %}{{ d.diritti }}{% else %}<span class="nota">nessuna nota</span>{% endif %}</td>
+      <td><form method="post" action="/admin/sorgenti/documento/togli"
+            onsubmit="return confirm('Togliere «{{ d.titolo | replace("'", "’") }}» e le sue sorgenti?')">
+          <input type="hidden" name="file" value="{{ d.file }}">
+          <button type="submit" class="secondario pericolo">Togli</button></form></td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% endif %}
+
+  <form id="carica" class="modulo-server">
+    <h3>Carica un PDF</h3>
+    <label>Il file <span class="nota">fino a {{ massimo_mb }} MB; con lo stesso nome, sostituisce quello caricato prima</span>
+      <input type="file" name="file" accept="application/pdf,.pdf" required></label>
+    <label>Il titolo <span class="nota">se resta vuoto, quello scritto nel documento</span>
+      <input name="titolo" maxlength="200"></label>
+    <label>La natura
+      <select name="natura">{% for n in nature %}<option {% if n == valori.default_nature %}selected{% endif %}>{{ n }}</option>{% endfor %}</select></label>
+    <label>Dove sta online <span class="nota">facoltativo: l'indirizzo del PDF, se è già pubblicato, ed è quello
+      che la wiki cita. {% if backend_pubblico %}Se resta vuoto, il PDF lo serve il backend.{% else %}<strong>Se resta vuoto
+      serve l'indirizzo pubblico del backend</strong>, nella pagina <a href="/admin/widget#codice">Widget</a>.{% endif %}</span>
+      <input name="indirizzo" type="url" placeholder="https://www.sito.it/documenti/guida.pdf"></label>
+    <label>I diritti di utilizzo <span class="nota">facoltativo: con quali diritti lo usate, per esempio «pubblicato
+      dall'autore con licenza CC BY» o «autorizzato dall'associazione il 12 novembre 2026»</span>
+      <input name="diritti" maxlength="300"></label>
+    <div class="azioni"><button type="submit">Carica</button>
+      <span class="nota" id="carica-stato" role="status" aria-live="polite"></span></div>
+  </form>
+</section>
+
+<script>
+(() => {
+  const modulo = document.getElementById("carica");
+  const stato = document.getElementById("carica-stato");
+  modulo.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const file = modulo.file.files[0];
+    if (!file) return;
+    const q = new URLSearchParams({ nome: file.name, titolo: modulo.titolo.value,
+      natura: modulo.natura.value, indirizzo: modulo.indirizzo.value, diritti: modulo.diritti.value });
+    const bottone = modulo.querySelector("button");
+    bottone.disabled = true;
+    stato.textContent = "Lettura del PDF…";
+    try {
+      const r = await fetch("/admin/sorgenti/documento?" + q, {
+        method: "POST", body: file, headers: { "Content-Type": "application/pdf" } });
+      if (r.redirected) { location.href = "/admin/accesso"; return; }
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { stato.textContent = d.detail || ("Non importato: " + r.status); return; }
+      location.href = "/admin/sorgenti?documento=" + encodeURIComponent(d.file) + "#documenti";
+    } catch (err) {
+      stato.textContent = "Il caricamento non è riuscito: " + err;
+    } finally {
+      bottone.disabled = false;
+    }
+  });
+})();
+</script>
+{% endblock %}

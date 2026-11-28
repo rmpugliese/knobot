@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% set sezione = "conversazioni" %}
+{% block titolo %}Sessione{% endblock %}
+{% block contenuto %}
+<p><a href="/admin/conversazioni">← Le conversazioni</a></p>
+<h1>Una sessione</h1>
+<p class="nota">{{ turni | length }} turni · da {{ turni[0].installazione }} ·
+codice <code>{{ id[:12] }}</code></p>
+
+{% for t in turni %}
+<article class="riquadro turno" id="{{ t.turno }}">
+  <header class="turno-testa">
+    <span class="nota">{{ t.quando[:19] | replace("T", " ") }} UTC</span>
+    <span class="esito {{ t.esito }}">{{ t.esito }}</span>
+    {% if t.pollice %}<span>{{ {"su": "👍", "giu": "👎"}.get(t.pollice, "") }}</span>{% endif %}
+  </header>
+  <h3>Domanda</h3>
+  <p class="testo">{{ t.domanda }}</p>
+  <h3>Risposta</h3>
+  <p class="testo">{{ t.risposta or "(nessuna)" }}</p>
+
+  {% set g = giudizi.get(t.turno) %}
+  {% if g or t.esito != "errore" %}
+  <details class="valutazione" {% if fatto == t.turno or (g and g.chi != "persona") %}open{% endif %}>
+    <summary>Il giudizio:
+      {% if g %}{% set brutto = (g.punti or {}).values() | list %}
+      <span class="giudizio {{ ('male' if 'male' in brutto else 'da-rivedere' if 'da rivedere' in brutto else 'bene') }}">{{ 'male' if 'male' in brutto else 'da rivedere' if 'da rivedere' in brutto else 'bene' }}</span>
+      <span class="nota">{{ "confermato da una persona" if g.chi == "persona" else "proposto dal modello, da confermare" }}</span>
+      {% else %}<span class="nota">nessuno</span>{% endif %}
+      {% if fatto == t.turno %}<span class="fatto" role="status">Salvato.</span>{% endif %}
+    </summary>
+    <form method="post" action="/admin/valutazione/turno" class="conferma">
+      <input type="hidden" name="turno" value="{{ t.turno }}">
+      <input type="hidden" name="sessione" value="{{ id }}">
+      <table class="tabella elenco">
+        {% for p in punti %}
+        <tr><td>{{ p }}</td>
+          <td><select name="{{ p }}" aria-label="{{ p }}">
+            {% for v in valori %}<option value="{{ v }}" {% if g and (g.punti or {}).get(p) == v %}selected{% endif %}>{{ v }}</option>{% endfor %}
+          </select></td>
+          <td class="nota">{{ ((g or {}).motivi or {}).get(p, "") }}</td></tr>
+        {% endfor %}
+      </table>
+      <label class="spunta"><input type="checkbox" name="manca" value="si" {% if g and g.manca %}checked{% endif %}>
+        alla wiki mancava la conoscenza per rispondere</label>
+      <label>Nota <input name="nota" maxlength="500" value="{{ (g or {}).nota or '' }}" placeholder="facoltativa"></label>
+      <div class="azioni"><button type="submit">{{ "Conferma" if g and g.chi != "persona" else "Salva il giudizio" }}</button>
+        <a class="pulsante secondario" href="/admin/casi?dal_turno={{ t.turno | urlencode }}">Fanne un caso del banco</a></div>
+    </form>
+  </details>
+  {% endif %}
+
+  <details>
+    <summary>La traccia</summary>
+    <table class="tabella">
+      <tr><th>Modello</th><td>{{ t.modello or "—" }}</td></tr>
+      <tr><th>Lingua</th><td>{{ t.lingua or "—" }}</td></tr>
+      <tr><th>Il modello ha scelto</th><td><code>{{ t.scelta or "—" }}</code></td></tr>
+      {% if t.azione %}<tr><th>Modulo proposto</th><td><code>{{ t.azione }}</code> · {{ t.azione_esito }}</td></tr>{% endif %}
+      <tr><th>Strumenti chiamati</th><td>{{ t.strumenti | join(", ") or "nessuno" }}</td></tr>
+      <tr><th>Pagine recuperate</th><td>{{ t.pagine | join(", ") or "nessuna" }}</td></tr>
+      <tr><th>Fonti citate</th><td>{{ t.citazioni if t.citazioni is not none else "—" }}</td></tr>
+      <tr><th>Correzioni</th><td>{{ t.rimedi }}{% for m in t.motivi %}<br><span class="nota">{{ m }}</span>{% endfor %}</td></tr>
+      <tr><th>Tempi</th><td>
+        {% for passo, s in (t.tempi or {}).items() %}{{ passi.get(passo, passo) }}: {{ "%.1f" | format(s) }} s<br>{% endfor %}
+        <strong>{{ "%.1f" | format(t.secondi) }} s in tutto</strong></td></tr>
+    </table>
+  </details>
+</article>
+{% endfor %}
+{% endblock %}

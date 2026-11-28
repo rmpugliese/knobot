@@ -1,0 +1,27 @@
+{
+  "//": "Registro dei server MCP del pack. Aggiungere uno strumento e' una voce qui, nessun codice.",
+  "//esempio": "Un server locale finto, lanciato come sottoprocesso: conta le lettere di una parola. E' spento perche' i test del motore non devono avviare processi; per provarlo, enabled: true e si avvia dalla radice di knobot.",
+  "servers": [
+    {
+      "name": "esempio",
+      "enabled": false,
+      "transport": "stdio",
+      "command": ".venv/bin/python",
+      "args": [
+        "scripts/mcp_esempio.py"
+      ],
+      "description": "Esempio: server MCP locale come sottoprocesso.",
+      "tools": {
+        "conta_lettere": {
+          "etichetta": "Conto le lettere",
+          "quando": [
+            "**quante lettere ha una parola**: le pagine non lo dicono;"
+          ],
+          "dopo_il_risultato": "Riporta il numero com'e', senza ricontarlo."
+        }
+      },
+      "chi_risponde": "il contatore di lettere"
+    }
+  ],
+  "//schede": "Per ogni strumento: «etichetta» si legge nel widget durante l'attesa; «quando» sono le situazioni in cui la risposta sta nello strumento e non nelle pagine; «dopo_il_risultato» e' cosa fare del suo risultato. «chi_risponde» e' come il motore nomina il server parlando al modello."
+}

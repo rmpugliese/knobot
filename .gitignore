@@ -1,0 +1,29 @@
+.venv/
+__pycache__/
+*.pyc
+.env
+# I profili dei modelli che non vanno nel repository (MODELLI_FILE).
+modelli.locale.json
+.pytest_cache/
+node_modules/
+dist/
+.DS_Store
+
+installations.json
+widget/.env.local
+.vite/
+wiki/sources/.sync_state.json
+wiki/.ingest_state.json
+wiki/fallite/
+wiki/.obsidian/workspace.json
+
+# Dati scaricati dal registro: derivati, grossi e sempre rigenerabili con
+# scripts/scarica_sperimentazioni.py
+dati/
+
+# Il registro delle conversazioni: testo che puo essere sanitario, mai nel repository.
+logs/
+
+# Le cartelle dati dei chatbot, sul VPS, accanto al compose: configurazione,
+# segreti, pack e conversazioni. Mai nel repository.
+deploy/*/

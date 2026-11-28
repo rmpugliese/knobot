@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% set sezione = "installazioni" %}
+{% block titolo %}Installazioni{% endblock %}
+{% block contenuto %}
+<h1>Le installazioni</h1>
+<p class="nota">Un'installazione è un sito su cui sta il widget: il suo token, le origini da cui
+il browser può parlare con il chatbot e quante richieste al minuto riceve. Il token sta nelle
+pagine del sito e non è un segreto. Ogni cambio vale subito, senza riavviare, e si scrive in
+<code>installations.json</code>.</p>
+
+{% if fatto == "creata" %}<p class="fatto" role="status">Installazione creata. Il codice da incollare nel sito è nella pagina <a href="/admin/widget">Widget</a>.</p>
+{% elif fatto == "cambiata" %}<p class="fatto" role="status">Installazione salvata: vale dalla prossima richiesta.</p>
+{% elif fatto == "spenta" %}<p class="fatto" role="status">Installazione spenta: il widget su quel sito smette di rispondere.</p>
+{% elif fatto == "accesa" %}<p class="fatto" role="status">Installazione riaccesa.</p>{% endif %}
+{% if errore and not errore_di %}<div class="errore" role="alert">{{ errore }}</div>{% endif %}
+
+{% for i in installazioni %}
+<article class="riquadro profilo {% if not i.enabled %}spento{% endif %}" id="inst-{{ loop.index }}">
+  <header class="profilo-testa">
+    <h2>{{ i.name }}</h2>
+    {% if i.enabled %}<span class="esito risposta">accesa</span>{% else %}<span class="esito">spenta</span>{% endif %}
+    <form method="post" action="/admin/installazioni/accesa" class="a-destra">
+      <input type="hidden" name="token" value="{{ i.token }}">
+      <input type="hidden" name="acceso" value="{{ 'no' if i.enabled else 'si' }}">
+      <button type="submit" class="secondario">{{ "Spegni" if i.enabled else "Riaccendi" }}</button>
+    </form>
+  </header>
+  <p class="nota">Token: <code>{{ i.token }}</code>{% if i.enabled %} ·
+    <a href="/admin/widget?installazione={{ i.name | urlencode }}">il codice per il sito</a>{% endif %}</p>
+  {% if errore and errore_di == i.token %}<div class="errore" role="alert">{{ errore }}</div>{% endif %}
+  <form method="post" action="/admin/installazioni/cambia" class="modulo-server">
+    <input type="hidden" name="token" value="{{ i.token }}">
+    <label>Nome <input name="nome" required value="{{ i.name }}"></label>
+    <label>Origini <span class="nota">una per riga, come https://www.sito.it; *.sito.it vale per i sottodomini</span>
+      <textarea name="origini" rows="{{ [i.origins | length + 1, 2] | max }}" required>{{ i.origins | join("\n") }}</textarea></label>
+    <label>Richieste al minuto <input name="quota" type="number" min="1" max="{{ quota_massima }}" required value="{{ i.rate_limit_per_minute }}"></label>
+    <div class="azioni"><button type="submit">Salva</button></div>
+  </form>
+</article>
+{% else %}
+<p class="vuoto">Nessuna installazione: il widget non ha ancora un sito da cui parlare. Creane una qui sotto.</p>
+{% endfor %}
+
+<form method="post" action="/admin/installazioni" class="riquadro modulo-server" id="nuova">
+  <h2>Un'installazione nuova</h2>
+  <label>Nome <span class="nota">per riconoscerla, per esempio il sito</span>
+    <input name="nome" required value="{{ nuova.nome if nuova else '' }}" placeholder="Sito di produzione"></label>
+  <label>Origini <span class="nota">una per riga: il sito come lo vede il browser, con protocollo e senza barra finale</span>
+    <textarea name="origini" rows="2" required placeholder="https://www.sito.it">{{ nuova.origini if nuova else '' }}</textarea></label>
+  <label>Richieste al minuto <span class="nota">per tutto il sito insieme; oltre, il widget chiede di riprovare fra poco</span>
+    <input name="quota" type="number" min="1" max="{{ quota_massima }}" required value="{{ nuova.quota if nuova else 60 }}"></label>
+  <div class="azioni"><button type="submit">Crea</button></div>
+</form>
+{% endblock %}

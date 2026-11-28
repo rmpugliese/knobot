@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% set sezione = "statistiche" %}
+{% block titolo %}Statistiche{% endblock %}
+{% block contenuto %}
+{% set conv = "/admin/conversazioni?giorni=" ~ giorni %}
+<h1>Statistiche</h1>
+<p class="nota">Quanto è usato il chatbot e come risponde, contato dal registro delle conversazioni.
+Un numero sottolineato porta ai turni che lo compongono.</p>
+
+<form method="get" action="/admin/statistiche" class="riquadro filtri">
+  <label>Periodo
+    <select name="giorni" onchange="this.form.submit()">
+      {% for g in periodi %}<option value="{{ g }}" {% if g == giorni %}selected{% endif %}>ultimi {{ g }} giorni</option>{% endfor %}
+    </select>
+  </label>
+  <button type="submit">Mostra</button>
+</form>
+
+{% if not s.turni and not s.quote %}
+<p class="riquadro">Nessuna conversazione negli ultimi {{ giorni }} giorni.</p>
+{% else %}
+<div class="numeri">
+  <div class="numero"><a href="{{ conv }}"><span>{{ s.conversazioni }}</span>conversazioni</a></div>
+  <div class="numero"><a href="{{ conv }}"><span>{{ s.turni }}</span>domande</a></div>
+  <div class="numero"><span>{{ s.tempo_mediano }} s</span>tempo di risposta tipico
+    <br><small>uno su dieci oltre {{ s.tempo_90 }} s</small></div>
+  <div class="numero"><a href="{{ conv }}&amp;esito=ripiego"><span>{{ s.esiti.get("ripiego", 0) }}</span>finite nel ripiego</a></div>
+  <div class="numero"><a href="{{ conv }}&amp;esito=errore"><span>{{ s.esiti.get("errore", 0) }}</span>errori</a></div>
+  <div class="numero"><span>{{ s.quote }}</span>minuti con la quota superata</div>
+</div>
+
+{% macro barra(n, totale) %}{% set pc = (100 * n / totale) if totale else 0 %}<span class="barra" aria-hidden="true"><span style="width: {{ '%.0f' | format(pc) }}%"></span></span>{% endmacro %}
+
+<section class="riquadro">
+  <h2>Come finiscono le risposte</h2>
+  <p class="nota">Il ripiego è la risposta di riserva, quando la verifica scarta quella del modello:
+  dice dove la conoscenza manca o non regge. Un errore è un turno che non ha avuto risposta.</p>
+  <table class="tabella elenco">
+    <tbody>
+    {% for e in ["risposta", "ripiego", "modulo", "errore"] %}{% set n = s.esiti.get(e, 0) %}
+    <tr><td><span class="esito {{ e }}">{{ e }}</span></td>
+      <td class="numero-cella"><a href="{{ conv }}&amp;esito={{ e }}">{{ n }}</a></td><td>{{ barra(n, s.turni) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p class="nota">{{ s.con_citazioni }} risposte su {{ s.risposte }} citano almeno una fonte.</p>
+</section>
+
+<section class="riquadro">
+  <h2>Cosa ne pensa chi scrive</h2>
+  <p class="nota">Il pollice è facoltativo: chi non lo dà non dice niente.</p>
+  <table class="tabella elenco">
+    <tbody>
+    {% for p, nome in [("su", "👍 utile"), ("giu", "👎 non utile"), ("nessuno", "nessun pollice")] %}{% set n = s.pollici.get(p, 0) %}
+    <tr><td>{{ nome }}</td><td class="numero-cella"><a href="{{ conv }}&amp;pollice={{ p }}">{{ n }}</a></td><td>{{ barra(n, s.turni) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if s.azioni %}
+  <p class="nota">Moduli proposti:
+    {% for esito, n in s.azioni.most_common() %}{{ n }} {{ esito }}{% if not loop.last %}, {% endif %}{% endfor %}.</p>
+  {% endif %}
+</section>
+
+{% if s.strumenti %}
+<section class="riquadro">
+  <h2>Gli strumenti usati</h2>
+  <p class="nota">Quante domande hanno chiamato ciascuno strumento.</p>
+  <table class="tabella elenco">
+    <tbody>
+    {% for nome, n in s.strumenti %}
+    <tr><td><code>{{ nome }}</code></td>
+      <td class="numero-cella"><a href="{{ conv }}&amp;strumento={{ nome | urlencode }}">{{ n }}</a></td><td>{{ barra(n, s.turni) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+{% if s.passi %}
+<section class="riquadro">
+  <h2>Dove va il tempo</h2>
+  <p class="nota">Per ogni passo del turno, quanto dura di solito (la mediana) e in quante domande c'è stato.
+  Il passo più lungo è quello da guardare per primo.</p>
+  <table class="tabella elenco">
+    <thead><tr><th>Passo</th><th>Tipico</th><th>Domande</th><th></th></tr></thead>
+    <tbody>
+    {% set piu_lungo = s.passi[0].mediana %}
+    {% for p in s.passi %}
+    <tr><td><code>{{ p.nome }}</code></td><td class="numero-cella">{{ p.mediana }} s</td>
+      <td class="numero-cella">{{ p.turni }}</td><td>{{ barra(p.mediana, piu_lungo) }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+
+<section class="riquadro">
+  <h2>Per installazione</h2>
+  <p class="nota">Un'installazione è un sito che ospita il widget. Le quote superate sono minuti in cui
+  qualcuno è stato respinto: se succede a persone vere, la quota è troppo stretta
+  (<a href="/admin/installazioni">si cambia qui</a>).</p>
+  <div class="scorre">
+  <table class="tabella elenco">
+    <thead><tr><th>Installazione</th><th>Conversazioni</th><th>Domande</th><th>Ripieghi</th><th>Errori</th><th>Quote superate</th></tr></thead>
+    <tbody>
+    {% for g in s.installazioni %}{% set qui = conv ~ "&installazione=" ~ (g.nome | urlencode) %}
+    <tr><td>{{ g.nome }}</td><td class="numero-cella">{{ g.conversazioni }}</td>
+      <td class="numero-cella"><a href="{{ qui }}">{{ g.turni }}</a></td>
+      <td class="numero-cella"><a href="{{ qui }}&amp;esito=ripiego">{{ g.ripieghi }}</a></td>
+      <td class="numero-cella"><a href="{{ qui }}&amp;esito=errore">{{ g.errori }}</a></td>
+      <td class="numero-cella">{{ g.quote }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="riquadro">
+  <h2>Giorno per giorno</h2>
+  <div class="scorre">
+  <table class="tabella elenco">
+    <thead><tr><th>Giorno</th><th>Conversazioni</th><th>Domande</th><th></th><th>Ripieghi</th><th>Errori</th><th>Quote superate</th></tr></thead>
+    <tbody>
+    {% set massimo = s.giorni | map(attribute="turni") | max %}
+    {% for g in s.giorni | reverse %}
+    <tr><td class="quando">{{ g.nome }}</td><td class="numero-cella">{{ g.conversazioni }}</td>
+      <td class="numero-cella">{{ g.turni }}</td><td>{{ barra(g.turni, massimo) }}</td>
+      <td class="numero-cella">{{ g.ripieghi }}</td><td class="numero-cella">{{ g.errori }}</td>
+      <td class="numero-cella">{{ g.quote }}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</section>
+{% endif %}
+{% endblock %}

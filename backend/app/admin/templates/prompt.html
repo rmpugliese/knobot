@@ -1,0 +1,142 @@
+{% extends "base.html" %}
+{% set sezione = "prompt" %}
+{% block titolo %}Prompt{% endblock %}
+{% macro voce(v) %}
+<details class="riquadro voce {{ v.origine }}" id="{{ v.id }}" {% if v.id == errore_id or v.id == salvato %}open{% endif %}>
+  <summary>
+    <strong>{{ v.titolo }}</strong>
+    {% if v.etichetta %}<span class="etichetta">{{ v.etichetta }}</span>{% endif %}
+    {% if v.stato %}<span class="stato-regola {{ v.stato }}">{{ v.stato }}</span>{% endif %}
+    <span class="nota">{{ v.momento }}</span>
+  </summary>
+  <p class="nota"><code>{{ v.dove }}</code></p>
+  {% if v.modificabile %}
+    {% if v.id == errore_id %}
+    <div class="errore" role="alert">
+      <p>Non salvato: il pack non passerebbe il controllo.</p>
+      <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    <form method="post" action="/admin/prompt/{{ v.id }}">
+      <label class="nascosta" for="testo-{{ v.id }}">Testo di {{ v.titolo }} {{ v.etichetta }}</label>
+      <textarea id="testo-{{ v.id }}" name="testo" rows="{{ [[(v.testo.count('\n') + 3), 6]|max, 30]|min }}">{{ bozza if v.id == errore_id else v.testo }}</textarea>
+      <div class="azioni"><button type="submit">Salva</button></div>
+    </form>
+    {% if di_partenza[v.id] %}
+    <details class="partenza">
+      <summary>Il modello di partenza, generico</summary>
+      <p class="nota">Il testo da cui parte un chatbot nuovo: le parti fra [[ e ]] sono da riempire.
+      Il pulsante lo copia nella casella qui sopra; si salva solo con «Salva».</p>
+      <pre><code id="partenza-{{ v.id }}">{{ di_partenza[v.id] }}</code></pre>
+      <button type="button" class="secondario riparti" data-da="partenza-{{ v.id }}" data-a="testo-{{ v.id }}">Riparti dal modello</button>
+    </details>
+    {% endif %}
+  {% else %}
+    {% if v.stato %}
+    {% if v.id == errore_id %}
+    <div class="errore" role="alert">
+      <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul>
+    </div>
+    {% endif %}
+    {% if v.stato == "sostituita" %}
+    <p class="nota">Il tuo chatbot ha una regola sua con lo stesso nome, «{{ v.etichetta }}»: vale quella, e questa non entra.</p>
+    {% else %}
+    <form method="post" action="/admin/prompt/comune/{{ v.etichetta }}" class="interruttore">
+      <input type="hidden" name="accesa" value="{{ 'no' if v.stato == 'accesa' else 'si' }}">
+      <span>{{ "Accesa nel tuo chatbot." if v.stato == "accesa" else "Spenta: il tuo chatbot non la usa." }}</span>
+      <button type="submit" class="secondario">{{ "Spegni" if v.stato == "accesa" else "Accendi" }}</button>
+    </form>
+    {% endif %}
+    {% endif %}
+    <pre><code>{{ v.testo }}</code></pre>
+  {% endif %}
+</details>
+{% endmacro %}
+{% block contenuto %}
+<h1>I prompt</h1>
+<p class="nota">Il turno, passo per passo. Scegli un passo per vedere cosa arriva al modello in
+quel momento: a sinistra i prompt del <strong>motore</strong>, uguali per ogni chatbot, che si
+leggono soltanto; a destra quelli del <strong>tuo chatbot</strong>, scritti nel pack, che si
+cambiano da qui e valgono dal turno dopo.</p>
+
+{% if salvato %}<p class="fatto" role="status">Salvato. Dal prossimo turno il modello legge il testo nuovo.</p>{% endif %}
+
+<nav aria-label="I passi del turno">
+<ol class="turno-grafico">
+  {% for p, motore, chatbot in passi %}
+  <li>
+    <a href="#passo-{{ p.id }}" class="passo-nodo{% if p.id == aperto %} scelto{% endif %}" data-passo="{{ p.id }}"
+       {% if p.id == aperto %}aria-current="step"{% endif %}>
+      <strong>{{ p.titolo }}</strong>
+      <span class="sotto">{{ p.sotto }}</span>
+      <span class="conti">
+        {% if motore or chatbot %}
+          {% if motore %}<span class="pallino motore" title="prompt del motore">{{ motore|length }}</span>{% endif %}
+          {% if chatbot %}<span class="pallino pack" title="prompt del chatbot">{{ chatbot|length }}</span>{% endif %}
+        {% else %}<span class="nota">nessun prompt</span>{% endif %}
+      </span>
+    </a>
+  </li>
+  {% endfor %}
+</ol>
+</nav>
+<p class="legenda nota">I numeri contano i prompt: <span class="pallino motore"></span> del motore,
+<span class="pallino pack"></span> del tuo chatbot.</p>
+
+{% for p, motore, chatbot in passi %}
+<section class="passo-pannello" id="passo-{{ p.id }}" data-passo="{{ p.id }}">
+  <h2>{{ p.titolo }}</h2>
+  <p>{{ p.spiega }}</p>
+  {% if motore or chatbot %}
+  <div class="due-colonne">
+    <div>
+      <h3>Motore <span class="nota">uguale per tutti, si legge</span></h3>
+      {% for v in motore %}{{ voce(v) }}{% else %}<p class="nota vuoto">Nessuno in questo passo.</p>{% endfor %}
+    </div>
+    <div>
+      <h3>Il tuo chatbot <span class="nota">nel pack, si cambia</span></h3>
+      {% for v in chatbot %}{{ voce(v) }}{% else %}<p class="nota vuoto">Nessuno in questo passo.</p>{% endfor %}
+    </div>
+  </div>
+  {% endif %}
+  {% if p.id == "risposta" %}
+  <details class="riquadro composto">
+    <summary><strong>Il prompt di sistema composto</strong>
+      <span class="nota">come arriva al modello: ~{{ peso }} token in ogni turno, il tetto è {{ tetto }}</span></summary>
+    <pre><code>{{ composto }}</code></pre>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+
+<script>
+(() => {
+  const nodi = document.querySelectorAll(".passo-nodo");
+  const pannelli = document.querySelectorAll(".passo-pannello");
+  function mostra(id) {
+    for (const p of pannelli) p.hidden = p.dataset.passo !== id;
+    for (const n of nodi) {
+      const s = n.dataset.passo === id;
+      n.classList.toggle("scelto", s);
+      if (s) n.setAttribute("aria-current", "step"); else n.removeAttribute("aria-current");
+    }
+  }
+  for (const b of document.querySelectorAll(".riparti")) b.addEventListener("click", () => {
+    const casella = document.getElementById(b.dataset.a);
+    if (casella.value.trim() && !confirm("Il testo nella casella sarà sostituito dal modello di partenza. Continuare?")) return;
+    casella.value = document.getElementById(b.dataset.da).textContent;
+    casella.focus();
+  });
+  for (const n of nodi) n.addEventListener("click", (e) => {
+    e.preventDefault();
+    mostra(n.dataset.passo);
+    history.replaceState(null, "", "#passo-" + n.dataset.passo);
+  });
+  const h = location.hash.slice(1);
+  const dalHash = h.startsWith("passo-") ? h.slice(6)
+    : (document.getElementById(h)?.closest(".passo-pannello")?.dataset.passo);
+  mostra(dalHash || {{ aperto | tojson }});
+  if (h && !h.startsWith("passo-")) document.getElementById(h)?.scrollIntoView();
+})();
+</script>
+{% endblock %}

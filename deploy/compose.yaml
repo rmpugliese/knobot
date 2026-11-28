@@ -1,0 +1,44 @@
+# knobot sul VPS: un servizio per pack, la stessa immagine.
+#
+#   cd deploy
+#   docker compose up -d --build
+#
+# Ogni servizio ha la sua cartella dati, accanto a questo file, montata in
+# /dati: dentro il motore tiene la configurazione, il pack e i log. Al primo
+# avvio e' vuota, e si riempie dal browser (/admin/prima-configurazione).
+# La copia di sicurezza di un chatbot e' la sua cartella.
+#
+# Nessuna porta aperta sul VPS: il servizio sta sulla rete Docker di Nginx
+# Proxy Manager, che lo raggiunge per nome (knobot-perlconsulting, porta
+# 8000). Il nome della rete si trova con `docker network ls` e si scrive in
+# NPM_RETE, nel file .env accanto a questo (vedi docs/installazione.md).
+#
+# Per un altro chatbot si copia il blocco del servizio, cambiando il nome e
+# la cartella.
+
+name: knobot
+
+x-knobot: &knobot
+  build:
+    context: ..
+  image: knobot:latest
+  restart: unless-stopped
+  networks: [proxy]
+  # Il log del contenitore non deve riempire il disco del VPS.
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "5"
+
+services:
+  knobot-perlconsulting:
+    <<: *knobot
+    container_name: knobot-perlconsulting
+    volumes:
+      - ./perlconsulting:/dati
+
+networks:
+  proxy:
+    external: true
+    name: ${NPM_RETE:?scrivi in deploy/.env il nome della rete di Nginx Proxy Manager, NPM_RETE=...}

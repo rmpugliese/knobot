@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>{% block titolo %}Cruscotto{% endblock %} — {{ chatbot or pack }}</title>
+<link rel="icon" href="/admin/static/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/admin/static/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/admin/static/apple-touch-icon.png">
+<link rel="stylesheet" href="/admin/static/stile.css">
+</head>
+<body>
+{% if utente %}
+<header class="testata">
+  <img class="marchio" src="/admin/static/knobot.svg" alt="" width="32" height="32">
+  <div class="testata-nome">
+    <strong>Cruscotto knobot</strong>
+    <span title="pack {{ pack }} · modello {{ modello or 'quello caricato dal servizio' }}">{{ chatbot }} · {{ profilo or modello or "modello caricato" }}</span>
+  </div>
+  {% set gruppi = [
+    ("Configurazione", [("chatbot", "/admin/chatbot", "Chatbot"), ("prompt", "/admin/prompt", "Prompt"),
+                        ("regole", "/admin/regole", "Regole"), ("strumenti", "/admin/strumenti", "Strumenti"),
+                        ("sorgenti", "/admin/sorgenti", "Sorgenti"),
+                        ("conoscenza", "/admin/conoscenza", "Conoscenza"), ("grafo", "/admin/conoscenza/grafo", "Grafo della wiki"),
+                        ("modello", "/admin/modello", "Modello")]),
+    ("Installazione", [("installazioni", "/admin/installazioni", "Installazioni"), ("widget", "/admin/widget", "Widget"),
+                       ("", "/admin/widget/sito", "Pagina di prova ↗")]),
+    ("Valutazione", [("prova", "/admin/prova", "Domanda di prova"), ("conversazioni", "/admin/conversazioni", "Conversazioni"),
+                     ("statistiche", "/admin/statistiche", "Statistiche"),
+                     ("valutazione", "/admin/valutazione", "Valutazione delle risposte"),
+                     ("mancanti", "/admin/mancanti", "Contenuti mancanti"),
+                     ("interessati", "/admin/interessati", "Richieste degli interessati"),
+                     ("casi", "/admin/casi", "Casi del banco")]),
+  ] %}
+  <nav class="menu" aria-label="Sezioni">
+    <a href="/admin" {% if sezione == "inizio" %}aria-current="page"{% endif %}>Home</a>
+    {% for titolo, voci in gruppi %}
+    {% set qui = sezione in voci | map(attribute=0) | list %}
+    <details class="tendina">
+      <summary {% if qui %}class="corrente"{% endif %}>{{ titolo }}</summary>
+      <div class="tendina-voci">
+        {% for id, href, nome in voci %}
+        <a href="{{ href }}" {% if id and sezione == id %}aria-current="page"{% endif %}{% if not id %} target="_blank" rel="noopener"{% endif %}>{{ nome }}</a>
+        {% endfor %}
+      </div>
+    </details>
+    {% endfor %}
+  </nav>
+  <script>
+  // Una tendina alla volta, e si chiude cliccando altrove o con Esc.
+  (() => {
+    const tendine = document.querySelectorAll(".menu .tendina");
+    for (const t of tendine) t.addEventListener("toggle", () => {
+      if (t.open) for (const altra of tendine) if (altra !== t) altra.open = false;
+    });
+    document.addEventListener("click", (e) => {
+      for (const t of tendine) if (!t.contains(e.target)) t.open = false;
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") for (const t of tendine) t.open = false;
+    });
+  })();
+  </script>
+  <form method="post" action="/admin/esci">
+    <button type="submit" class="secondario">Esci</button>
+  </form>
+</header>
+{% endif %}
+<main class="contenuto">
+{% block contenuto %}{% endblock %}
+</main>
+</body>
+</html>

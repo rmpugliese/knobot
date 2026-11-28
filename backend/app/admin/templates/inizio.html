@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% set sezione = "inizio" %}
+{% block titolo %}Home{% endblock %}
+{% block contenuto %}
+{% if da_riempire %}<div class="errore" role="alert">Il pack ha ancora {{ da_riempire }}
+{{ "parte" if da_riempire == 1 else "parti" }} fra <code>[[</code> e <code>]]</code> da riempire:
+<a href="/admin/chatbot#da-riempire">quali sono</a>.</div>{% endif %}
+{% if avvisi_mancanti %}<div class="errore" role="alert">Prima di pubblicare il chatbot, gli avvisi
+per chi scrive:
+<ul>{% for m in avvisi_mancanti %}<li>{{ m.testo }} · <a href="{{ m.link }}">sistemalo</a></li>{% endfor %}</ul>
+Il chatbot risponde lo stesso.</div>{% endif %}
+<h1>Oggi</h1>
+<div class="numeri">
+  <div class="numero"><a href="/admin/conversazioni?giorni=0"><span>{{ turni_oggi }}</span>domande</a></div>
+  <div class="numero"><a href="/admin/conversazioni?giorni=0&amp;esito=ripiego"><span>{{ ripieghi_oggi }}</span>finite nel ripiego</a></div>
+  {% if riprovati_oggi %}<div class="numero"><span>{{ riprovati_oggi }}</span>con il modello occupato, riprovate</div>{% endif %}
+  <div class="numero"><a href="/admin/conversazioni?giorni=0&amp;pollice=su"><span>{{ pollici_su }}</span>pollici su</a></div>
+  <div class="numero"><a href="/admin/conversazioni?giorni=0&amp;pollice=giu"><span>{{ pollici_giu }}</span>pollici giù</a></div>
+</div>
+
+<h2>Il modello</h2>
+<table class="tabella">
+  <tr><th>Profilo</th><td>{{ profilo or "nessuno (valgono le LLM_* del .env)" }}</td></tr>
+  <tr><th>Modello</th><td>{{ modello or "quello caricato dal servizio" }}</td></tr>
+  <tr><th>Ragiona quando sceglie lo strumento</th><td>{{ "sì" if ragionamento.scelta else "no" }}</td></tr>
+  <tr><th>Ragiona quando scrive la risposta</th><td>{{ "sì" if ragionamento.risposta else "no" }}</td></tr>
+  <tr><th>Ragiona quando distilla la wiki</th><td>{{ "sì" if ragionamento.wiki else "no" }}</td></tr>
+</table>
+
+<p><a href="/admin/modello">Cambia il modello o il ragionamento →</a></p>
+{% endblock %}
