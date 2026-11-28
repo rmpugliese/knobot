@@ -284,3 +284,9 @@ perché il codice è così, spesso con il caso vero che l'ha reso necessario.
 Il primo chatbot costruito con knobot risponde sui tumori cerebrali per
 un'associazione di pazienti, dove una risposta sbagliata costa più di una
 risposta mancata. Da lì vengono le regole più severe del motore.
+
+## Licenza
+
+[MIT](LICENSE): si può usare, modificare e ridistribuire, anche in un
+prodotto chiuso, purché resti l'avviso di copyright. I pack e i loro
+contenuti hanno i loro proprietari e le loro licenze.
