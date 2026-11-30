@@ -25,6 +25,30 @@ from .sources.store import SourceStore
 from .wiki.config import WikiConfig
 from .wiki.indice import costruisci
 
+
+class JsonInUtf8:
+    """Dichiara `charset=utf-8` nelle risposte JSON. Senza, alcuni browser
+    leggono «è» come «Ã¨» quando si apre `/health` a mano. Sta fuori da
+    tutto, cosi' vale anche per le risposte dei middleware."""
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            return await self.app(scope, receive, send)
+
+        async def manda(messaggio):
+            if messaggio["type"] == "http.response.start":
+                messaggio["headers"] = [
+                    (k, b"application/json; charset=utf-8")
+                    if k.lower() == b"content-type" and v == b"application/json" else (k, v)
+                    for k, v in messaggio.get("headers", [])
+                ]
+            await send(messaggio)
+
+        await self.app(scope, receive, manda)
+
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 log = logging.getLogger("knobot")
 
@@ -170,6 +194,7 @@ def create_app() -> FastAPI:
     app.include_router(router)
     monta_cruscotto(app)
     prima_configurazione.monta(app)
+    app.add_middleware(JsonInUtf8)
     return app
 
 

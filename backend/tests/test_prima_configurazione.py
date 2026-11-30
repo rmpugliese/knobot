@@ -82,6 +82,13 @@ def test_acceso_vuoto_c_e_solo_la_prima_configurazione(vuoto, caplog):
     assert vuoto.get("/admin/static/stile.css").status_code == 200
 
 
+def test_la_risposta_dichiara_utf8_per_le_lettere_accentate(vuoto):
+    """Senza charset, il browser che apre /health mostra «Ã¨» al posto di «è»."""
+    risposta = vuoto.get("/health")
+    assert risposta.headers["content-type"] == "application/json; charset=utf-8"
+    assert "non è ancora configurato" in risposta.json()["messaggio"]
+
+
 def test_con_il_codice_sbagliato_non_si_salva_niente(vuoto):
     r = _manda(vuoto, "0000-0000-0000")
     assert "non è quello del log" in r.text
