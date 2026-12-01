@@ -10,6 +10,7 @@ from fastapi.responses import FileResponse, PlainTextResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from .agent.loop import Agent
+from .archivio import nome_pack
 from .agent.recupero import Recupero
 from .mcpclient.registry import Registro
 from .api.routes import router
@@ -95,7 +96,7 @@ def create_app() -> FastAPI:
         app.state.pack = config.pack_path
         log.info("pack: %s", app.state.pack)
         app.state.wiki_config = WikiConfig.load()
-        app.state.registro = RegistroConversazioni(config.log_path, app.state.pack.name, config.log_giorni)
+        app.state.registro = RegistroConversazioni(config.log_path, nome_pack(app.state.pack), config.log_giorni)
         app.state.registro.pulisci()
         sources_config = SourcesConfig.load()
         app.state.sources = SourceStore(sources_config.output_dir)

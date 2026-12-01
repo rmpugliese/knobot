@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..archivio import nome_pack
 from ..mcpclient.registry import Registro, Server, _senza_segreti
 from ..pack import forma
 from . import modello
@@ -444,7 +445,7 @@ async def prova_invio(stato: Any, nome: str) -> dict[str, Any]:
                   chatbot=(getattr(getattr(stato, "wiki_config", None), "aspetto", {}) or {}).get("nome") or "knobot")
     pack = getattr(stato, "pack", None)
     try:
-        dove = await manda(msg, config, config.log_path / (pack.name if pack else "pack") / "posta")
+        dove = await manda(msg, config, config.log_path / (nome_pack(pack) if pack else "pack") / "posta")
     except InvioFallito as exc:
         return {"ok": False, "errore": str(exc)}
     if config.smtp_host == "cartella":

@@ -478,10 +478,11 @@ def cmd_lint(args) -> int:
     from ..config import settings
     from ..registro.scrittore import Registro as RegistroConversazioni
 
+    from ..archivio import nome_pack
     from ..registro.valutazione import Valutazioni
 
     config = settings()
-    registro = RegistroConversazioni(config.log_path, config.pack_path.name, config.log_giorni)
+    registro = RegistroConversazioni(config.log_path, nome_pack(config.pack_path), config.log_giorni)
     conversazioni = registro.righe()
     valutazioni = list(Valutazioni(registro.cartella).ultime().values())
     lint = Lint(wiki, sources, conversazioni, valutazioni)

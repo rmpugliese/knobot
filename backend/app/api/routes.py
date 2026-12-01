@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
 from ..agent.loop import Agent, Traccia
+from ..archivio import nome_pack
 from ..azioni.invio import InvioFallito, componi, manda
 from ..azioni.modulo import GettoneNonValido, Moduli, valida
 from ..agent.recupero import Recupero
@@ -98,7 +99,7 @@ async def health(request: Request):
         "llm_base_url": config.llm_base_url,
         "sse_contract": SSE_CONTRACT_VERSION,
         # Quale chatbot e' questo: la piattaforma e' una, i pack molti.
-        "pack": getattr(getattr(request.app.state, "pack", None), "name", None),
+        "pack": nome_pack(request.app.state.pack) if getattr(request.app.state, "pack", None) else None,
         "installations": len(registry.active),
         "pagine": len(getattr(request.app.state, "indice", None).pagine)
         if getattr(request.app.state, "indice", None)
@@ -292,7 +293,7 @@ async def conferma(
                  if getattr(request.app.state, "wiki_config", None) else "") or "knobot",
     )
     try:
-        await manda(msg, config, config.log_path / (pack.name if pack else "pack") / "posta")
+        await manda(msg, config, config.log_path / (nome_pack(pack) if pack else "pack") / "posta")
     except InvioFallito as exc:
         log.warning("azione %s non mandata: %s", nome, exc)
         if registro is not None:

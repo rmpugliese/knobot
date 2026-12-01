@@ -203,12 +203,13 @@ def main(argv: list[str] | None = None, completa: Callable[[str, str], str] | No
     from ..llm.client import LLMError
     from ..wiki.config import WikiConfig
     from ..wiki.indice import costruisci
+    from ..archivio import nome_pack
     from .scrittore import Registro
 
     a = _argomenti(argv)
     config = settings()
     pack = config.pack_path
-    registro = Registro(config.log_path, pack.name, config.log_giorni)
+    registro = Registro(config.log_path, nome_pack(pack), config.log_giorni)
     valutazioni = Valutazioni(registro.cartella)
     righe = registro.righe(giorni=max(0, min(a.giorni, config.log_giorni)))
     da_fare = scelti(righe, set(valutazioni.ultime()), a)

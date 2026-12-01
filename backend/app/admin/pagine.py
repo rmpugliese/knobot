@@ -21,6 +21,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Redirect
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from ..archivio import nome_pack
 from ..config import ProfiloMancante, dove_girano, settings, settings_wiki
 from ..installations import QUOTA_MASSIMA, InstallazioneNonValida
 from ..api import events
@@ -62,11 +63,11 @@ def pagina(request: Request, nome: str, **dati) -> HTMLResponse:
     return templates.TemplateResponse(
         request,
         nome,
-        {"pack": c.pack_path.name, "profilo": c.modello, "modello": c.llm_model,
+        {"pack": nome_pack(c.pack_path), "profilo": c.modello, "modello": c.llm_model,
          # Il nome del chatbot e' quello che si legge nel widget; senza, la
          # cartella del pack.
          "chatbot": (getattr(getattr(request.app.state, "wiki_config", None), "aspetto", None) or {}).get("nome")
-                    or c.pack_path.name,
+                    or nome_pack(c.pack_path),
          **dati},
     )
 
@@ -473,7 +474,7 @@ async def pack_scarica(request: Request, utente: str = Depends(amministratore)):
     archivia(pack, Path(nome))
     giorno = datetime.now(timezone.utc).strftime("%Y-%m-%d")
     log.info("cruscotto: %s ha scaricato il pack", utente)
-    return FileResponse(nome, media_type="application/zip", filename=f"{pack.name}-{giorno}.zip",
+    return FileResponse(nome, media_type="application/zip", filename=f"{nome_pack(pack)}-{giorno}.zip",
                         background=BackgroundTask(os.unlink, nome))
 
 
@@ -865,7 +866,7 @@ async def conversazioni_sessione(id: str, request: Request, fatto: str = "", ute
 
 def _valutazioni(request: Request) -> valutazione.Valutazioni:
     registro = getattr(request.app.state, "registro", None)
-    cartella = registro.cartella if registro else settings().log_path / _pack(request).name
+    cartella = registro.cartella if registro else settings().log_path / nome_pack(_pack(request))
     return valutazione.Valutazioni(cartella)
 
 
@@ -1164,7 +1165,7 @@ def _lavori(request: Request) -> conoscenza.Lavori:
                 indice = ricarica_wiki(stato)
                 log.info("cruscotto: wiki riletta dopo «%s»: %d pagine", lavoro.titolo, len(indice.pagine))
 
-        lavori = conoscenza.Lavori(settings().log_path / pack.name / "lavori", dopo)
+        lavori = conoscenza.Lavori(settings().log_path / nome_pack(pack) / "lavori", dopo)
         stato.lavori = lavori
     return lavori
 

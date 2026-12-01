@@ -289,13 +289,13 @@ def token_del_prompt(wiki: WikiConfig) -> int:
 # ---------- il comando ----------
 
 def _archivio(argv: list[str]) -> int:
-    from .archivio import archivia
+    from .archivio import archivia, nome_pack
 
     if not argv:
         print(__doc__)
         return 2
     pack = Path(argv[0]).resolve()
-    fuori = Path(argv[argv.index("--fuori") + 1]) if "--fuori" in argv[:-1] else Path(f"{pack.name}.zip")
+    fuori = Path(argv[argv.index("--fuori") + 1]) if "--fuori" in argv[:-1] else Path(f"{nome_pack(pack)}.zip")
     problemi = forma(pack)
     if problemi:
         for p in problemi:

@@ -9,7 +9,7 @@ import zipfile
 import pytest
 
 from app import pack as comando
-from app.archivio import ArchivioNonValido, archivia, scompatta
+from app.archivio import ArchivioNonValido, archivia, nome_pack, scompatta
 from tests.pacco import PACK
 
 
@@ -43,8 +43,31 @@ def test_andata_e_ritorno(pack, tmp_path):
     dest.parent.mkdir()
     scompatta(zip_, dest)
     attesi = [f for f in _file(pack) if not f.startswith((".git/", ".env")) and "fallite" not in f]
-    assert _file(dest) == attesi
+    assert _file(dest) == [".nome"] + attesi
     assert (dest / "pack.json").read_bytes() == (pack / "pack.json").read_bytes()
+
+
+def test_sul_server_il_pack_tiene_il_suo_nome(pack, tmp_path):
+    """Sul server la cartella e' sempre `pack`: il nome viene dall'archivio,
+    e torna uguale quando si riscarica."""
+    zip_ = tmp_path / "pack.zip"
+    archivia(pack, zip_)
+    dest = tmp_path / "dati" / "pack"
+    dest.parent.mkdir()
+    scompatta(zip_, dest)
+    assert nome_pack(dest) == "pack-prova"
+    assert nome_pack(pack) == "pack-prova"                    # sul computer: la cartella
+
+    di_nuovo = tmp_path / "di-nuovo.zip"
+    archivia(dest, di_nuovo)
+    with zipfile.ZipFile(di_nuovo) as z:
+        assert all(n.startswith("pack-prova/") for n in z.namelist())
+
+
+def test_un_nome_strano_non_si_usa(tmp_path):
+    (tmp_path / "pack").mkdir()
+    (tmp_path / "pack" / ".nome").write_text("../fuori\n")
+    assert nome_pack(tmp_path / "pack") == "pack"
 
 
 def test_un_pack_in_radice_si_accetta_e_sostituisce_quello_di_prima(pack, tmp_path):

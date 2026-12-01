@@ -76,13 +76,14 @@ def voci(modello: bool = True) -> list[Voce]:
         pack = None
         fuori.append(Voce("manca", f"il pack: {exc}"))
     if pack is not None:
+        from .archivio import nome_pack
         from .pack import forma
 
         problemi = forma(pack)
         if problemi:
-            fuori.extend(Voce("manca", f"il pack {pack.name}: {p}") for p in problemi)
+            fuori.extend(Voce("manca", f"il pack {nome_pack(pack)}: {p}") for p in problemi)
         else:
-            fuori.append(Voce("ok", f"il pack {pack.name} passa il controllo di forma"))
+            fuori.append(Voce("ok", f"il pack {nome_pack(pack)} passa il controllo di forma"))
         try:
             from .avvisi import mancanti
             from .wiki.config import WikiConfig

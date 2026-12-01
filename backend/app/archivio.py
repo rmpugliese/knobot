@@ -21,6 +21,7 @@ c'e'.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import stat
 import zipfile
@@ -36,6 +37,24 @@ ESCLUSI_FILE = {"workspace.json"}
 # 2,6 MB, gliobot qualche decina).
 MASSIMO_BYTE = 500 * 1024 * 1024
 MASSIMO_FILE = 50_000
+
+
+# Il nome del pack, quando la cartella non lo dice: sul server il pack sta
+# sempre in `/dati/pack`, e il nome vero e' quello della cartella
+# dell'archivio, che chi scompatta scrive qui.
+FILE_NOME = ".nome"
+_NOME_VALIDO = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
+
+
+def nome_pack(pack: Path) -> str:
+    """Il nome del pack: quello scritto in `.nome` all'importazione, se
+    c'e', altrimenti la cartella. Da' il nome al registro delle
+    conversazioni, all'archivio e a cio' che si legge nel cruscotto."""
+    try:
+        scritto = (pack / FILE_NOME).read_text(encoding="utf-8").strip()
+    except OSError:
+        scritto = ""
+    return scritto if _NOME_VALIDO.fullmatch(scritto) else pack.name
 
 
 class ArchivioNonValido(ValueError):
@@ -63,7 +82,7 @@ def archivia(pack: Path, fuori: Path) -> list[str]:
             relativo = p.relative_to(pack)
             if p.is_symlink() or not p.is_file() or _escluso(relativo):
                 continue
-            z.write(p, str(PurePosixPath(pack.name, *relativo.parts)))
+            z.write(p, str(PurePosixPath(nome_pack(pack), *relativo.parts)))
             messi.append(relativo.as_posix())
     return messi
 
@@ -127,6 +146,12 @@ def scompatta(archivio: Path, destinazione: Path) -> None:
                 file.parent.mkdir(parents=True, exist_ok=True)
                 with z.open(v) as dentro, open(file, "wb") as fuori:
                     shutil.copyfileobj(dentro, fuori)
+        # La cartella dell'archivio e' il nome del pack: sul server la
+        # cartella e' sempre `pack`, e senza questo tutti i chatbot si
+        # chiamerebbero cosi'.
+        cima = radice.rstrip("/")
+        if _NOME_VALIDO.fullmatch(cima) and cima != destinazione.name:
+            (nuovo / FILE_NOME).write_text(cima + "\n", encoding="utf-8")
         problemi = forma(nuovo)
         if problemi:
             raise ArchivioNonValido("il pack non passa il controllo di forma: " + "; ".join(problemi))
