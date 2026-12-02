@@ -184,3 +184,32 @@ def test_la_home_dice_gli_avvisi_che_mancano(cruscotto):
     home = cruscotto.get("/admin").text
     assert "Prima di pubblicare il chatbot" in home and "l&#39;avvertenza è vuota" in home
     assert 'href="/admin/chatbot#avvisi"' in home
+
+
+def _con_domande(client, domande: str):
+    from urllib.parse import urlencode
+    corpo = urlencode({"saluto": "Ciao.", "ripiego": "", "domande": domande})
+    return client.post("/admin/chatbot/testi", content=corpo, headers=FORM, follow_redirects=False)
+
+
+def test_le_domande_iniziali_arrivano_al_widget_e_si_tolgono(cruscotto):
+    r = _con_domande(cruscotto, "Cosa mangiano le api?\r\n\r\n  Come nasce il miele?  \r\n")
+    assert r.status_code == 303
+    benvenuto = cruscotto.get("/benvenuto", headers={"X-Installation-Token": TOKEN}).json()
+    assert benvenuto["domande"] == ["Cosa mangiano le api?", "Come nasce il miele?"]
+    assert "Come nasce il miele?" in cruscotto.get("/admin/chatbot").text
+    # Vuote: la voce sparisce dal pack, e il widget mostra solo il saluto.
+    assert _con_domande(cruscotto, "").status_code == 303
+    assert "domande" not in json.loads((cruscotto.pack / "pack.json").read_text())
+    assert cruscotto.get("/benvenuto", headers={"X-Installation-Token": TOKEN}).json()["domande"] == []
+
+
+def test_troppe_domande_o_ripetute_non_si_salvano(cruscotto):
+    prima = (cruscotto.pack / "pack.json").read_text()
+    r = _con_domande(cruscotto, "\n".join(f"Domanda {i}?" for i in range(5)))
+    assert r.status_code == 200 and "al massimo 4" in r.text
+    r = _con_domande(cruscotto, "Cosa mangiano le api?\ncosa mangiano le api?")
+    assert r.status_code == 200 and "ripetuta" in r.text
+    r = _con_domande(cruscotto, "a" * 121)
+    assert r.status_code == 200 and "120 caratteri" in r.text
+    assert (cruscotto.pack / "pack.json").read_text() == prima

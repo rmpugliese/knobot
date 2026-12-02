@@ -32,7 +32,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .agent.prompts import GUARDRAIL_IN_CODA, system_message
-from .wiki.config import WikiConfig
+from .wiki.config import CARATTERI_DOMANDA, DOMANDE_MASSIME, FORME_PULSANTE, WikiConfig
 
 MOTORE = Path(__file__).resolve().parents[2]
 
@@ -225,6 +225,7 @@ def forma(pack: Path) -> list[str]:
                     problemi.append(f"strumento {dove}: manca cosa fare «dopo_il_risultato»")
 
     problemi += controlla_aspetto(wiki.aspetto)
+    problemi += controlla_domande(wiki.domande)
 
     if token_del_prompt(wiki) >= TETTO_PROMPT:
         problemi.append(
@@ -262,6 +263,10 @@ def controlla_aspetto(aspetto: dict[str, str]) -> list[str]:
     legge. La soglia e' WCAG AA per il testo normale.
     """
     problemi = []
+    if "forma" in aspetto and aspetto["forma"] not in FORME_PULSANTE:
+        problemi.append(
+            f"aspetto.forma: «{aspetto['forma']}» non e' fra {', '.join(FORME_PULSANTE)}"
+        )
     colori = {k: aspetto[k] for k in ("colore", "colore_testo") if k in aspetto}
     for k, v in colori.items():
         if not _ESADECIMALE.match(v):
@@ -273,6 +278,20 @@ def controlla_aspetto(aspetto: dict[str, str]) -> list[str]:
                 f"aspetto: {colori['colore_testo']} su {colori['colore']} ha contrasto "
                 f"{rapporto:.1f}:1, ne serve almeno {CONTRASTO_MINIMO}:1"
             )
+    return problemi
+
+
+def controlla_domande(domande: tuple[str, ...]) -> list[str]:
+    """Poche e brevi: sono bottoni in un pannello stretto, anche sul
+    telefono."""
+    problemi = []
+    if len(domande) > DOMANDE_MASSIME:
+        problemi.append(f"domande: sono {len(domande)}, al massimo {DOMANDE_MASSIME}")
+    for d in domande:
+        if len(d) > CARATTERI_DOMANDA:
+            problemi.append(f"domande: «{d[:40]}…» supera {CARATTERI_DOMANDA} caratteri")
+    if len({d.casefold() for d in domande}) < len(domande):
+        problemi.append("domande: una domanda e' ripetuta")
     return problemi
 
 

@@ -20,7 +20,13 @@ from ..config import settings
 
 # Cio' che un pack puo' dire dell'aspetto del widget.
 CAMPI_INFORMAZIONI = ("privacy", "privacy_link", "altro")
-CAMPI_ASPETTO = ("nome", "sottotitolo", "pulsante", "colore", "colore_testo")
+CAMPI_ASPETTO = ("nome", "sottotitolo", "pulsante", "colore", "colore_testo", "forma")
+# Come si presenta il pulsante che apre il widget. Senza, e' il testo.
+FORME_PULSANTE = ("testo", "icona", "icona_e_testo")
+# Le domande proposte sotto il saluto: poche, perche' sono un invito e non
+# un menu.
+DOMANDE_MASSIME = 4
+CARATTERI_DOMANDA = 120
 
 @dataclass(frozen=True)
 class Redazione:
@@ -329,6 +335,11 @@ class WikiConfig:
     # colore e colore del testo sopra di esso. Del pack, perche' un chatbot e'
     # un'identita'; un attributo data-* sullo script lo cambia per un sito.
     aspetto: dict[str, str] = field(default_factory=dict)
+    # Le domande iniziali: bottoni sotto il saluto, che mandano la domanda con
+    # un clic e spariscono alla prima. Mostrano cosa sa fare il chatbot a chi
+    # apre il pannello vuoto; le sceglie chi pubblica, fra quelle a cui la
+    # wiki risponde bene.
+    domande: tuple[str, ...] = ()
     # Chi e' l'assistente, per chi scrive, su cosa, e come tratta i contenuti
     # che il pack tiene separati: la parte del prompt di sistema che viene
     # prima delle regole del motore. Sta in un file del pack, perche' e'
@@ -421,6 +432,9 @@ class WikiConfig:
                 for k, v in (raw.get("aspetto") or {}).items()
                 if k in CAMPI_ASPETTO and str(v).strip()
             },
+            domande=tuple(
+                str(d).strip() for d in (raw.get("domande") or []) if str(d).strip()
+            ),
             sistema=_leggi_se_c_e(resolve(raw.get("prompt_sistema", "prompts/sistema.md"))),
             redazione=_redazione(raw.get("redazione", {}), resolve),
             lingue=Lingue(

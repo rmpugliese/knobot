@@ -36,6 +36,7 @@ function autoInit(): void {
       subtitle: data.subtitle,
       greeting: data.greeting,
       launcher: data.launcher,
+      shape: data.shape,
       color: data.color,
       colorText: data.colorText,
     });

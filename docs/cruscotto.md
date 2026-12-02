@@ -82,8 +82,8 @@ pubblicare», senza cambiarne l'esito.
 - **Cosa resta da riempire**: le parti fra `[[` e `]]` che il modello di
   partenza ha lasciato, divise per file, ognuna con il link alla pagina che
   la cambia.
-- **I testi**: il saluto, la risposta di ripiego e la lingua predefinita,
-  in `pack.json`.
+- **I testi**: il saluto, le domande iniziali (al massimo 4, bottoni sotto
+  il saluto), la risposta di ripiego e la lingua predefinita, in `pack.json`.
 - **Gli avvisi** (`#avvisi`): ciò che chi scrive deve sapere, per l'AI Act
   (articolo 50) e la legge 132/2025, e per la privacy. Il chatbot non è un
   sistema ad alto rischio: basta informare. I testi li scrive chi gestisce
@@ -442,7 +442,8 @@ sta nelle pagine del sito e non è un segreto.
 ### Widget e pagina di prova
 
 - **Widget**: il widget com'è adesso, servito dal backend; il suo aspetto
-  (nome, sottotitolo, pulsante, colori con il contrasto controllato), in
+  (nome, sottotitolo, pulsante e la sua forma — testo, icona o tutti e due —,
+  colori con il contrasto controllato), in
   `pack.json`; e il codice `<script>` da incollare in un sito, con il token
   dell'installazione scelta.
 - **Pagina di prova ↗**: una pagina finta di sito con il widget sopra, in una

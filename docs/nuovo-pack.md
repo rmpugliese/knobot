@@ -73,6 +73,9 @@ In `pack.json`:
 - `saluto` e `avvertenza`: le due righe che si leggono prima di scrivere.
   L'avvertenza si mostra una volta sola, e dice che è un sistema di
   intelligenza artificiale e che può sbagliare. Vuota, non si mostra niente;
+- `domande`: le domande iniziali, al massimo 4, bottoni sotto il saluto che
+  mandano la domanda con un clic e spariscono alla prima. Si scelgono fra
+  quelle a cui la wiki risponde bene, e conviene averle anche in `casi.md`;
 - `informazioni`: la pagina «Informazioni e privacy» del widget.
   - `privacy`: poche righe su cosa si conserva, per quanto, chi lo legge e
     a chi scrivere;

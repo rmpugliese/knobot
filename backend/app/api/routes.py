@@ -189,6 +189,8 @@ async def benvenuto(
         # Nome, colori e pulsante del widget: del pack, e un data-* sullo
         # script del sito li puo' cambiare.
         "aspetto": dict(getattr(wiki, "aspetto", {}) or {}),
+        # Le domande iniziali, bottoni sotto il saluto.
+        "domande": list(getattr(wiki, "domande", ()) or ()),
         # La pagina «Informazioni e privacy» del widget.
         **_informazioni(request),
     }

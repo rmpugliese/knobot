@@ -83,3 +83,18 @@ def test_un_indirizzo_scritto_male_non_si_salva(cruscotto):
     r = cruscotto.post("/admin/widget/indirizzo", content="indirizzo=chat.esempio.it", headers=FORM)
     assert r.status_code == 200 and "con il protocollo" in r.text
     assert "BACKEND_URL_PUBBLICO" not in modello.ENV.read_text()
+
+
+def test_la_forma_del_pulsante_arriva_al_widget(cruscotto):
+    r = _aspetto(cruscotto, nome="Apibot", forma="icona")
+    assert r.status_code == 303
+    benvenuto = cruscotto.get("/benvenuto", headers={"X-Installation-Token": TOKEN}).json()
+    assert benvenuto["aspetto"]["forma"] == "icona"
+    assert 'value="icona" selected' in cruscotto.get("/admin/widget").text
+
+
+def test_una_forma_sconosciuta_non_si_salva(cruscotto):
+    prima = (cruscotto.pack / "pack.json").read_text()
+    r = _aspetto(cruscotto, nome="Apibot", forma="stella")
+    assert r.status_code == 200 and "aspetto.forma" in r.text
+    assert (cruscotto.pack / "pack.json").read_text() == prima

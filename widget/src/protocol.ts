@@ -198,6 +198,7 @@ export interface Aspetto {
   pulsante?: string;
   colore?: string;
   colore_testo?: string;
+  forma?: string;
 }
 
 /** Cio' che sta nella pagina «Informazioni e privacy»: tutto del pack e dei profili. */
@@ -220,6 +221,7 @@ export interface Benvenuto {
   aspetto: Aspetto;
   informazioni: Informazioni;
   modelli: DoveGira[];
+  domande: string[];
 }
 
 /**
@@ -246,6 +248,9 @@ export async function leggiBenvenuto(
       aspetto: soloTesti(dati.aspetto),
       informazioni: leggiInformazioni(dati.informazioni),
       modelli: leggiModelli(dati.modelli),
+      domande: Array.isArray(dati.domande)
+        ? dati.domande.filter((d): d is string => typeof d === "string" && d.trim() !== "").slice(0, 4)
+        : [],
     };
   } catch {
     return null;

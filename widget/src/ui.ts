@@ -14,9 +14,20 @@ export interface WidgetOptions {
   subtitle?: string;
   greeting?: string;
   launcher?: string;
+  // La forma del pulsante: "testo", "icona" o "icona_e_testo".
+  shape?: string;
   color?: string;
   colorText?: string;
 }
+
+const FORME = ["testo", "icona", "icona_e_testo"];
+
+/** Il fumetto del pulsante: disegnato qui, senza file da scaricare. */
+const ICONA_SVG =
+  '<svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false">' +
+  '<path fill="currentColor" d="M12 3C6.5 3 2 6.6 2 11c0 2.4 1.3 4.5 3.4 6L4.5 21l4.4-2.3c1 .2 2 .3 3.1.3 ' +
+  '5.5 0 10-3.6 10-8s-4.5-8-10-8Zm-4 9.3a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Zm4 0a1.3 1.3 0 1 1 ' +
+  '0-2.6 1.3 1.3 0 0 1 0 2.6Zm4 0a1.3 1.3 0 1 1 0-2.6 1.3 1.3 0 0 1 0 2.6Z"/></svg>';
 
 /** Un colore che si puo' mettere in una variabile CSS senza sorprese. */
 const COLORE = /^#[0-9a-fA-F]{3,8}$/;
@@ -59,6 +70,9 @@ export class ChatWidget {
   private host!: HTMLElement;
   private root!: HTMLDivElement;
   private launcher!: HTMLButtonElement;
+  private etichettaPulsante!: HTMLSpanElement;
+  // Le domande iniziali, sotto il saluto: spariscono alla prima domanda.
+  private domande: HTMLDivElement | null = null;
   private panel!: HTMLDivElement;
   private log!: HTMLDivElement;
   // L'attesa raccontata: un elenco di passi che cresce, quello in corso con
@@ -88,6 +102,7 @@ export class ChatWidget {
       subtitle: "",
       greeting: "Ciao. Scrivimi pure una domanda.",
       launcher: "Fai una domanda",
+      shape: "testo",
       color: "",
       colorText: "",
       ...options,
@@ -112,7 +127,11 @@ export class ChatWidget {
 
     this.launcher = el("button", "kb-launcher");
     this.launcher.type = "button";
-    this.launcher.textContent = this.options.launcher;
+    const icona = el("span", "kb-launcher-icona");
+    icona.innerHTML = ICONA_SVG;
+    this.etichettaPulsante = text("span", "kb-launcher-testo", this.options.launcher);
+    this.launcher.append(icona, this.etichettaPulsante);
+    this.formaPulsante(this.options.shape);
     this.launcher.setAttribute("aria-haspopup", "dialog");
     this.launcher.setAttribute("aria-expanded", "false");
     this.launcher.setAttribute("aria-controls", "kb-pannello");
@@ -223,6 +242,52 @@ export class ChatWidget {
       this.greeting.after(nota);
       this.scroll();
     }
+    this.mostraDomande(dati.domande);
+  }
+
+  /**
+   * Le domande iniziali: un clic la manda come se l'avessero scritta.
+   * Solo a conversazione vuota: se qualcuno ha gia' scritto prima che il
+   * benvenuto arrivasse, non compaiono piu'.
+   */
+  private mostraDomande(domande: string[]): void {
+    if (!domande.length || this.history.length) return;
+    const gruppo = el("div", "kb-domande");
+    gruppo.setAttribute("role", "group");
+    gruppo.setAttribute("aria-label", "Domande per cominciare");
+    for (const domanda of domande) {
+      const bottone = text("button", "kb-domanda", domanda);
+      bottone.type = "button";
+      bottone.addEventListener("click", () => {
+        if (this.busy) return;
+        this.input.value = domanda;
+        void this.submit();
+      });
+      gruppo.append(bottone);
+    }
+    // Dopo l'avvertenza, se c'e': si legge prima, poi si sceglie.
+    const ultimo = this.greeting.nextElementSibling?.classList.contains("kb-avvertenza")
+      ? this.greeting.nextElementSibling
+      : this.greeting;
+    ultimo.after(gruppo);
+    this.domande = gruppo;
+    this.scroll();
+  }
+
+  private togliDomande(): void {
+    this.domande?.remove();
+    this.domande = null;
+  }
+
+  /**
+   * Testo, icona, o tutti e due. Con l'icona sola il testo resta il nome
+   * del pulsante per chi usa un lettore di schermo.
+   */
+  private formaPulsante(forma: string | undefined): void {
+    const scelta = forma && FORME.includes(forma) ? forma : "testo";
+    for (const f of FORME) this.launcher.classList.toggle(`kb-forma-${f}`, f === scelta);
+    if (scelta === "icona") this.launcher.setAttribute("aria-label", this.etichettaPulsante.textContent ?? "");
+    else this.launcher.removeAttribute("aria-label");
   }
 
   /** L'aspetto del pack, dove chi incorpora non ha scelto altro. */
@@ -238,7 +303,8 @@ export class ChatWidget {
       this.sottotitolo.hidden = !sotto;
     }
     const pulsante = this.scelte.launcher ?? aspetto.pulsante;
-    if (pulsante) this.launcher.textContent = pulsante;
+    if (pulsante) this.etichettaPulsante.textContent = pulsante;
+    this.formaPulsante(this.scelte.shape ?? aspetto.forma);
     this.colora(
       this.scelte.color ?? aspetto.colore ?? "",
       this.scelte.colorText ?? aspetto.colore_testo ?? "",
@@ -419,6 +485,7 @@ export class ChatWidget {
     if (!value || this.busy) return;
 
     this.input.value = "";
+    this.togliDomande();
     this.addMessage("user", value);
     this.history.push({ role: "user", content: value });
     this.setBusy(true);

@@ -59,6 +59,7 @@ pack. Per cambiarli su questo sito soltanto si aggiunge un attributo:
 | `data-title` | Il nome nell'intestazione del pannello |
 | `data-subtitle` | La riga sotto il nome |
 | `data-launcher` | Il testo del pulsante che apre |
+| `data-shape` | La forma del pulsante: `testo`, `icona` o `icona_e_testo` |
 | `data-color` | Il colore del pulsante, dell'intestazione e delle bolle di chi scrive, `#rrggbb` |
 | `data-color-text` | Il colore del testo sopra `data-color` |
 | `data-greeting` | Il saluto, al posto di quello del pack |

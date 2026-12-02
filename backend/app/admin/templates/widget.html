@@ -47,6 +47,10 @@ una pagina finta di sito con il widget sopra, per vederlo com'è su un sito vero
     <input name="sottotitolo" value="{{ a.sottotitolo or '' }}" placeholder="Le risposte vengono dalle nostre pagine"></label>
   <label>Il pulsante <span class="nota">il testo della bolla che apre il pannello</span>
     <input name="pulsante" value="{{ a.pulsante or '' }}" placeholder="Fai una domanda"></label>
+  <label>La forma del pulsante <span class="nota">con l'icona sola, il testo del pulsante resta il suo nome per chi usa un lettore di schermo</span>
+    <select name="forma">
+      {% for f, nome in [("testo", "testo"), ("icona", "icona"), ("icona_e_testo", "icona e testo")] %}<option value="{{ f }}" {% if (a.forma or "testo") == f %}selected{% endif %}>{{ nome }}</option>{% endfor %}
+    </select></label>
   <div class="colori">
     <label>Colore <span class="nota">pulsante, intestazione, messaggi di chi scrive</span>
       <input name="colore" type="color" value="{{ a.colore or '#3a4f7a' }}"></label>

@@ -52,6 +52,18 @@ export const CSS = `
 }
 
 .kb-launcher:hover { filter: brightness(1.08); }
+.kb-launcher-icona { display: none; line-height: 0; }
+.kb-forma-icona .kb-launcher-icona,
+.kb-forma-icona_e_testo .kb-launcher-icona { display: inline-flex; }
+.kb-forma-icona .kb-launcher-testo { display: none; }
+/* L'icona sola: un cerchio, come ci si aspetta da una chat. */
+.kb-launcher.kb-forma-icona {
+  width: 60px;
+  height: 60px;
+  padding: 0;
+  justify-content: center;
+}
+.kb-forma-icona .kb-launcher-icona svg { width: 30px; height: 30px; }
 .kb-launcher[hidden] { display: none; }
 
 /* Il focus si vede sempre, su qualunque sfondo. */
@@ -371,6 +383,29 @@ input:focus-visible, select:focus-visible {
 .kb-info-torna:hover { background: var(--kb-surface-2); }
 
 .kb-launcher { min-height: 44px; }
+
+/* Le domande iniziali: bottoni che vanno a capo, sotto il saluto. */
+.kb-domande {
+  align-self: stretch;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 2px 0 6px;
+}
+.kb-domanda {
+  min-height: 44px;
+  max-width: 100%;
+  border: 1px solid var(--kb-accent);
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: var(--kb-surface);
+  color: var(--kb-ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+.kb-domanda:hover { background: var(--kb-surface-2); }
 
 /* «Ti è stata utile?»: piccolo, sotto la bolla, senza rubare la scena. */
 .kb-utile {

@@ -70,15 +70,22 @@ def testi(pack: Path) -> dict[str, Any]:
     dati: dict[str, Any] = {k: str(raw.get(k, "")) for k in TESTI}
     dati["predefinita"] = str(lingue.get("predefinita", "it"))
     dati["lingue"] = [c for c in (lingue.get("parole") or {}) if not c.startswith("//")]
+    dati["domande"] = "\n".join(str(d) for d in raw.get("domande") or [])
     return dati
 
 
 def salva_testi(pack: Path, campi: dict[str, str]) -> None:
     """Un testo vuoto resta vuoto: il motore usa il suo saluto e il suo
-    ripiego."""
+    ripiego. Senza domande iniziali il widget mostra solo il saluto."""
     def applica(raw: dict[str, Any]) -> None:
         for k in TESTI:
             raw[k] = _normalizza(campi.get(k, "")).strip()
+        # Le domande iniziali: una per riga, le righe vuote non contano.
+        domande = [r.strip() for r in _normalizza(campi.get("domande", "")).splitlines() if r.strip()]
+        if domande:
+            raw["domande"] = domande
+        else:
+            raw.pop("domande", None)
         lingua = campi.get("predefinita", "").strip()
         if lingua:
             raw.setdefault("lingue", {})["predefinita"] = lingua

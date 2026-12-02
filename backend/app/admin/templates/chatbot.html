@@ -33,6 +33,10 @@ verificabile, e in che lingua si risponde quando non si capisce. Si scrive in
     <ul>{% for p in problemi %}<li>{{ p }}</li>{% endfor %}</ul></div>{% endif %}
   <label>Il saluto <span class="nota">la prima riga nel pannello, prima di scrivere; vuoto, il widget dice «Ciao. Scrivimi pure una domanda.»</span>
     <textarea name="saluto" rows="2">{{ t.saluto }}</textarea></label>
+  <label>Le domande iniziali <span class="nota">una per riga, al massimo 4: bottoni sotto il saluto, che
+    mandano la domanda con un clic e spariscono alla prima. Scegli domande a cui la wiki risponde bene;
+    vuote, il widget mostra solo il saluto</span>
+    <textarea name="domande" rows="4" placeholder="Di cosa vi occupate?">{{ t.domande }}</textarea></label>
   <label>La risposta di ripiego <span class="nota">si legge quando la verifica delle citazioni scarta la risposta due volte; vuota, il motore usa la sua. È il posto per un numero di emergenza, se il sito ne ha bisogno</span>
     <textarea name="ripiego" rows="4">{{ t.ripiego }}</textarea></label>
   {% if testi.lingue %}
