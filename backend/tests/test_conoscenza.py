@@ -110,3 +110,23 @@ def test_senza_sessione_non_parte_niente(make_client, metodo, url, finti):
     r = getattr(client, metodo)(url, follow_redirects=False)
     assert r.status_code == 303
     client.__exit__(None, None, None)
+
+
+def test_gli_ultimi_articoli_dicono_se_sono_nella_wiki(tmp_path):
+    from app.admin.conoscenza import ultimi_articoli
+
+    sorgenti = tmp_path / "wiki" / "sources"
+    sorgenti.mkdir(parents=True)
+    for slug, data in [("vecchio", "2026-01-10"), ("nuovo", "2026-11-03"), ("medio", "2026-06-01")]:
+        (sorgenti / f"{slug}.md").write_text(
+            f'---\nslug: {slug}\ntitolo: "Articolo {slug}"\nurl: https://sito.it/{slug}/\n'
+            f"pubblicato: {data}\n---\n\nTesto.\n", encoding="utf-8")
+    # Un documento caricato a mano non ha data: non e' fra gli articoli.
+    (sorgenti / "documento.md").write_text("---\nslug: documento\ntipo: documento\n---\n\nTesto.\n")
+    (tmp_path / "wiki" / ".ingest_state.json").write_text('{"fatte": ["vecchio", "medio"]}')
+
+    ultimi = ultimi_articoli(sorgenti, tmp_path / "wiki", quanti=2)
+    assert [(a["titolo"], a["data"], a["nella_wiki"]) for a in ultimi] == [
+        ("Articolo nuovo", "2026-11-03", False), ("Articolo medio", "2026-06-01", True)]
+    assert ultimi[0]["url"] == "https://sito.it/nuovo/"
+    assert ultimi_articoli(tmp_path / "manca", tmp_path / "wiki") == []

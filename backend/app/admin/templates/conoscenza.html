@@ -17,6 +17,21 @@ da quelle. I lavori qui sotto sono gli stessi comandi del terminale, lanciati pe
   <tr><th>Ultima importazione</th><td>{{ riepilogo.importate or "mai" }}</td></tr>
   <tr><th>Ultimo lint</th><td>{{ riepilogo.lint or "mai" }}</td></tr>
 </table>
+{% if riepilogo.ultimi %}
+<h2 id="ultimi">Gli ultimi articoli</h2>
+<p class="nota">I più recenti fra quelli importati dal sito, per data di pubblicazione. «Nella wiki» vuol
+dire che il chatbot li conosce; se un articolo nuovo manca, «Porta nella wiki ciò che è cambiato» lo aggiunge.</p>
+<table class="tabella">
+  <thead><tr><th>Pubblicato</th><th>Articolo</th><th>Nella wiki</th></tr></thead>
+  <tbody>
+  {% for a in riepilogo.ultimi %}
+    <tr><td>{{ a.data }}</td>
+      <td>{% if a.url.startswith("http") %}<a href="{{ a.url }}" rel="noopener" target="_blank">{{ a.titolo }}</a>{% else %}{{ a.titolo }}{% endif %}</td>
+      <td>{{ "sì" if a.nella_wiki else "non ancora" }}</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endif %}
 <p class="azioni"><a class="pulsante secondario" href="/admin/conoscenza/grafo">Guarda il grafo della wiki</a>
   <span class="nota">le pagine come punti e i rimandi come linee; un clic apre la pagina</span></p>
 

@@ -367,4 +367,39 @@ def riepilogo(pack: Path, stato: Any) -> dict[str, Any]:
         "separate": len(indice.separate) if indice else 0,
         "lint": quando(lint),
         "lint_testo": lint.read_text(encoding="utf-8") if lint.is_file() else "",
+        "ultimi": ultimi_articoli(cartella, pack / "wiki"),
     }
+
+
+ULTIMI = 5
+
+
+def ultimi_articoli(cartella: Path, wiki: Path, quanti: int = ULTIMI) -> list[dict[str, Any]]:
+    """Gli articoli piu' recenti fra le sorgenti, per data di pubblicazione,
+    e se sono gia' nella wiki: dopo un aggiornamento si vede subito se
+    l'articolo nuovo c'e'.
+
+    «Nella wiki» e' cio' che la distillazione ha segnato come fatto. Un
+    articolo importato e non ancora distillato e' una risposta che il
+    chatbot non sa ancora dare.
+    """
+    import json
+
+    from ..sources.store import SourceStore
+    from ..wiki.ingest import STATO
+
+    if not cartella.is_dir():
+        return []
+    stato = wiki / STATO
+    fatte = set(json.loads(stato.read_text(encoding="utf-8")).get("fatte", [])) if stato.is_file() else set()
+    articoli = [
+        {
+            "data": str(dati["pubblicato"]),
+            "titolo": str(dati.get("titolo") or path.stem),
+            "url": str(dati.get("url", "")),
+            "nella_wiki": str(dati.get("slug", path.stem)) in fatte,
+        }
+        for path, dati in SourceStore(cartella).all_frontmatter()
+        if dati.get("pubblicato")
+    ]
+    return sorted(articoli, key=lambda a: a["data"], reverse=True)[:quanti]
