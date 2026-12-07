@@ -29,6 +29,7 @@ riavviare, e resta dopo un riavvio: il profilo del chatbot si scrive in <code>MO
 {% elif fatto == "dove" %}<p class="fatto" role="status">Salvato: il widget lo mostra dal turno dopo, nella pagina Informazioni.</p>
 {% elif fatto == "wiki" %}<p class="fatto" role="status">Scelto per la wiki: vale dal prossimo lavoro di Conoscenza o di Valutazione.</p>
 {% elif fatto == "ragionamento" %}<p class="fatto" role="status">Ragionamento salvato.</p>
+{% elif fatto == "token" %}<p class="fatto" role="status">Limite di token salvato: il chatbot lo usa dal turno dopo, la wiki dal prossimo lavoro.</p>
 {% elif fatto == "nuovo" %}<p class="fatto" role="status">Profilo aggiunto. Provane il collegamento prima di attivarlo.</p>{% endif %}
 {% if errore %}<div class="errore" role="alert">{{ errore }}</div>{% endif %}
 
@@ -60,6 +61,18 @@ riavviare, e resta dopo un riavvio: il profilo del chatbot si scrive in <code>MO
     {% if (p.attivo or p.per_wiki) and not (p.fornitore and p.paese) %}
     <p class="nota"><strong>Manca:</strong> questo profilo è in uso, e chi usa il chatbot deve sapere dove gira.</p>{% endif %}
     <button type="submit" class="secondario">Salva dove gira</button>
+  </form>
+
+  <form method="post" action="/admin/modello/token" class="dove">
+    <input type="hidden" name="profilo" value="{{ p.nome }}">
+    <fieldset>
+      <legend>Limite di token <span class="nota">quanto può essere lunga una risposta, ragionamento compreso</span></legend>
+      <label>Token al massimo
+        <input name="max_tokens" inputmode="numeric" pattern="[0-9]*" value="{{ p.max_tokens or '' }}" placeholder="vuoto: {{ token_predefiniti }}, quello del .env"></label>
+    </fieldset>
+    <p class="nota">Se la wiki dice «risposta vuota: il budget di token è stato speso tutto nel
+    ragionamento», qui si alza: per un modello che ragiona molto, 16000.</p>
+    <button type="submit" class="secondario">Salva il limite</button>
   </form>
 
   <form method="post" action="/admin/modello/ragionamento" class="ragionamento">
@@ -110,6 +123,9 @@ riavviare, e resta dopo un riavvio: il profilo del chatbot si scrive in <code>MO
   </label>
   <label>In quale paese
     <input name="paese" maxlength="120" value="{{ bozza.paese if bozza else '' }}" placeholder="per esempio Francia (Unione europea)">
+  </label>
+  <label>Limite di token <span class="nota">facoltativo, vuoto: {{ token_predefiniti }}, quello del .env</span>
+    <input name="max_tokens" inputmode="numeric" pattern="[0-9]*" value="{{ bozza.max_tokens if bozza else '' }}" placeholder="per esempio 16000">
   </label>
   <label>Chiave API nuova
     <input name="chiave" type="password" autocomplete="new-password" placeholder="va nel .env, non si rilegge">

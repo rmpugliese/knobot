@@ -240,7 +240,8 @@ def parse_pagine(risposta: str) -> tuple[list[Page], list[str]]:
         # per nome: confuso con «nessun blocco», il difetto resta invisibile.
         return pagine, [
             "risposta vuota: il budget di token e' stato speso tutto nel "
-            "ragionamento. Alza LLM_MAX_TOKENS."
+            "ragionamento. Alza il limite di token del profilo della wiki "
+            "(cruscotto, pagina Modello), o LLM_MAX_TOKENS nel .env."
         ]
     if risposta.strip().upper().startswith("NESSUNA"):
         return pagine, problemi

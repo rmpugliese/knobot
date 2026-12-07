@@ -309,3 +309,48 @@ def test_dove_girano_i_modelli_in_uso(ambiente, monkeypatch):
     monkeypatch.setenv("MODELLO_WIKI", "uno")
     settings.cache_clear()
     assert len(dove_girano()) == 1                                    # lo stesso: non si ripete
+
+
+def test_il_limite_di_token_si_scrive_dalla_pagina(cruscotto, ambiente):
+    """Un modello che ragiona molto finisce i token prima di scrivere: il
+    limite si alza dal cruscotto, senza toccare modelli.json a mano."""
+    modelli, _ = ambiente
+    t = cruscotto.get("/admin/modello").text
+    assert "Limite di token" in t and "vuoto: 8000" in t
+    r = _form(cruscotto, "/admin/modello/token", profilo="uno", max_tokens="16000")
+    assert r.status_code == 303
+    dati = json.loads(modelli.read_text())
+    assert dati["uno"]["max_tokens"] == 16000
+    assert dati["//"] == "profili di prova" and dati["uno"]["chiave"] == "UNO_KEY"
+    assert settings().llm_max_tokens == 16000                       # il profilo attivo, subito
+    assert 'value="16000"' in cruscotto.get("/admin/modello").text
+    _form(cruscotto, "/admin/modello/token", profilo="uno", max_tokens="")
+    assert "max_tokens" not in json.loads(modelli.read_text())["uno"]   # vuoto: quello del .env
+    assert settings().llm_max_tokens == 8000
+
+
+def test_il_limite_di_token_vale_per_la_wiki(cruscotto, ambiente, monkeypatch):
+    _form(cruscotto, "/admin/modello/token", profilo="due", max_tokens="12000")
+    monkeypatch.setenv("MODELLO_WIKI", "due")
+    assert settings_wiki().llm_max_tokens == 12000                  # il prossimo lavoro lo legge
+
+
+@pytest.mark.parametrize("campi, frase", [
+    ({"profilo": "nessuno", "max_tokens": "16000"}, "Il profilo nessuno non c"),
+    ({"profilo": "uno", "max_tokens": "tanti"}, "numero intero"),
+    ({"profilo": "uno", "max_tokens": "10"}, "va da 256"),
+    ({"profilo": "uno", "max_tokens": "999999"}, "va da 256"),
+])
+def test_un_limite_di_token_sbagliato_non_si_salva(cruscotto, ambiente, campi, frase):
+    modelli, _ = ambiente
+    prima = modelli.read_text()
+    r = _form(cruscotto, "/admin/modello/token", **campi)
+    assert r.status_code == 200 and frase in r.text and modelli.read_text() == prima
+
+
+def test_un_profilo_nuovo_puo_dire_il_limite_di_token(cruscotto, ambiente):
+    modelli, _ = ambiente
+    r = _form(cruscotto, "/admin/modello/nuovo", nome="tre", base_url=SPENTO, modello="m",
+              max_tokens="16.000")
+    assert r.status_code == 303
+    assert json.loads(modelli.read_text())["tre"] == {"base_url": SPENTO, "modello": "m", "max_tokens": 16000}

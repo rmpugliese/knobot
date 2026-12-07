@@ -247,8 +247,9 @@ class LLMClient:
 
         if not content and not calls and reasoning:
             raise LLMEmptyAnswer(
-                "Il modello ha esaurito il budget di token ragionando, senza "
-                "arrivare a una risposta. Aumenta LLM_MAX_TOKENS."
+                f"Il modello ha esaurito i {self.max_tokens} token ragionando, "
+                "senza arrivare a una risposta. Alza il limite di token del "
+                "profilo (cruscotto, pagina Modello), o LLM_MAX_TOKENS nel .env."
             )
 
         message: dict[str, Any] = {"role": "assistant", "content": content}

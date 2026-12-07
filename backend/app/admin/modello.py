@@ -26,6 +26,9 @@ from ..llm.client import LLMClient, LLMError, dal_profilo
 ENV = env_file()
 
 NOME_VALIDO = re.compile(r"^[a-z0-9][a-z0-9-]{0,39}$")
+# Il limite di token di una risposta: sotto, un modello di ragionamento non
+# arriva mai a scrivere; sopra, nessun servizio lo accetta.
+TOKEN_MINIMI, TOKEN_MASSIMI = 256, 200_000
 DOMANDA_DI_PROVA = "Rispondi soltanto con la parola: pronto."
 
 
@@ -47,6 +50,7 @@ class Profilo:
     paese: str           # dove
     attivo: bool         # il profilo del chatbot
     per_wiki: bool = False   # scelto apposta per la wiki e la valutazione
+    max_tokens: int | None = None   # il limite del profilo; None: quello del .env
 
 
 # ---------- i file ----------
@@ -123,8 +127,22 @@ def elenco(config: Settings | None = None) -> list[Profilo]:
             paese=str(p.get("paese", "")),
             attivo=nome == attivo,
             per_wiki=nome == wiki,
+            max_tokens=_intero(p.get("max_tokens")),
         ))
     return fuori
+
+
+def _intero(valore: Any) -> int | None:
+    try:
+        return int(valore) if valore not in (None, "") else None
+    except (TypeError, ValueError):
+        return None
+
+
+def token_predefiniti() -> int:
+    """Il limite per i profili che non ne dicono uno: `LLM_MAX_TOKENS` nel
+    `.env`, o quello del motore."""
+    return Settings().llm_max_tokens
 
 
 def chiavi_note(config: Settings | None = None) -> list[str]:
@@ -199,6 +217,38 @@ def dove(nome: str, fornitore: str, paese: str) -> None:
     _scrivi_modelli(path, dati)
 
 
+def _limite(testo: str) -> int | None:
+    """Il limite scritto nel modulo: vuoto vuol dire quello del `.env`."""
+    testo = testo.strip().replace(".", "").replace(" ", "")
+    if not testo:
+        return None
+    if not testo.isdigit():
+        raise NonFatto("Il limite di token è un numero intero, per esempio 16000.")
+    valore = int(testo)
+    if not TOKEN_MINIMI <= valore <= TOKEN_MASSIMI:
+        raise NonFatto(f"Il limite di token va da {TOKEN_MINIMI} a {TOKEN_MASSIMI}.")
+    return valore
+
+
+def limite_token(stato: Any, nome: str, testo: str) -> None:
+    """Il limite di token di un profilo, in `modelli.json`; vuoto, lo toglie
+    e vale quello del `.env`. Il chatbot lo usa dal turno dopo, la wiki dal
+    prossimo lavoro."""
+    path = file_modelli()
+    dati = _leggi_modelli(path)
+    if nome.startswith("//") or nome not in dati:
+        raise NonFatto(f"Il profilo {nome} non c'è.")
+    valore = _limite(testo)
+    if valore is None:
+        dati[nome].pop("max_tokens", None)
+    else:
+        dati[nome]["max_tokens"] = valore
+    _scrivi_modelli(path, dati)
+    if nome == settings().modello.strip():
+        settings.cache_clear()
+        ricostruisci(stato)
+
+
 def ragionamento(stato: Any, nome: str, scelte: dict[str, bool]) -> None:
     """Accende o spegne il ragionamento di un profilo, compito per compito."""
     path = file_modelli()
@@ -223,7 +273,7 @@ def ragionamento(stato: Any, nome: str, scelte: dict[str, bool]) -> None:
 
 def nuovo(
     nome: str, base_url: str, modello: str, chiave: str = "", riusa: str = "",
-    env: Path | None = None, fornitore: str = "", paese: str = "",
+    env: Path | None = None, fornitore: str = "", paese: str = "", max_tokens: str = "",
 ) -> str:
     """Un profilo nuovo in `modelli.json`; la chiave, se c'e', nel .env.
 
@@ -240,6 +290,9 @@ def nuovo(
     if not re.match(r"^https?://[^\s/]+", base_url):
         raise NonFatto("L'indirizzo del servizio comincia con http:// o https://.")
     voce: dict[str, Any] = {"base_url": base_url, "modello": modello}
+    limite = _limite(max_tokens)
+    if limite is not None:
+        voce["max_tokens"] = limite
     for campo, valore in (("fornitore", _breve(fornitore, "Il fornitore")), ("paese", _breve(paese, "Il paese"))):
         if valore:
             voce[campo] = valore

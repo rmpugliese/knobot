@@ -1056,6 +1056,7 @@ def _pagina_modello(request: Request, utente: str, **dati) -> HTMLResponse:
         utente=utente,
         profili=modello.elenco(),
         chiavi=modello.chiavi_note(),
+        token_predefiniti=modello.token_predefiniti(),
         compiti={
             "scelta": "quando sceglie lo strumento",
             "risposta": "quando scrive la risposta",
@@ -1115,10 +1116,11 @@ async def modello_nuovo(request: Request, utente: str = Depends(amministratore))
             campi.get("nome", ""), campi.get("base_url", ""), campi.get("modello", ""),
             chiave=campi.get("chiave", ""), riusa=campi.get("riusa", ""),
             fornitore=campi.get("fornitore", ""), paese=campi.get("paese", ""),
+            max_tokens=campi.get("max_tokens", ""),
         )
     except modello.NonFatto as exc:
         # La chiave non torna nella pagina: la si riscrive.
-        bozza = {k: campi.get(k, "") for k in ("nome", "base_url", "modello", "riusa", "fornitore", "paese")}
+        bozza = {k: campi.get(k, "") for k in ("nome", "base_url", "modello", "riusa", "fornitore", "paese", "max_tokens")}
         return _pagina_modello(request, utente, errore=str(exc), bozza=bozza)
     nome = campi.get("nome", "").strip()
     log.info("cruscotto: %s ha aggiunto il profilo %s", utente, nome)
@@ -1136,6 +1138,19 @@ async def modello_dove(request: Request, utente: str = Depends(amministratore)):
         return _pagina_modello(request, utente, errore=str(exc), errore_profilo=nome)
     log.info("cruscotto: %s ha scritto dove gira il profilo %s", utente, nome)
     return RedirectResponse(f"/admin/modello?fatto=dove#{nome}", status_code=303)
+
+
+@router.post("/modello/token")
+async def modello_token(request: Request, utente: str = Depends(amministratore)):
+    """Il limite di token di un profilo; vuoto, quello del .env."""
+    campi = _campi(await request.body())
+    nome = campi.get("profilo", "")
+    try:
+        modello.limite_token(request.app.state, nome, campi.get("max_tokens", ""))
+    except modello.NonFatto as exc:
+        return _pagina_modello(request, utente, errore=str(exc), errore_profilo=nome)
+    log.info("cruscotto: %s ha cambiato il limite di token del profilo %s", utente, nome)
+    return RedirectResponse(f"/admin/modello?fatto=token#{nome}", status_code=303)
 
 
 @router.post("/modello/prova")
