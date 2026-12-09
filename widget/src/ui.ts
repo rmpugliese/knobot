@@ -18,6 +18,10 @@ export interface WidgetOptions {
   shape?: string;
   color?: string;
   colorText?: string;
+  // Dove disegnare la chat dentro la pagina, come selettore CSS ("#gliobot").
+  // Con questo il widget non ha pulsante: la chat riempie quell'elemento ed e'
+  // sempre aperta. Se l'elemento non c'e', torna il pulsante in basso a destra.
+  container?: string;
 }
 
 const FORME = ["testo", "icona", "icona_e_testo"];
@@ -94,6 +98,9 @@ export class ChatWidget {
   private scorrimentoLog = 0;
   private input!: HTMLTextAreaElement;
   private send!: HTMLButtonElement;
+  // Dentro un elemento della pagina invece che sopra: niente pulsante, niente
+  // chiusura, nessun dialogo che trattiene il focus.
+  private incorporato = false;
 
   constructor(options: WidgetOptions) {
     this.scelte = options;
@@ -105,6 +112,7 @@ export class ChatWidget {
       shape: "testo",
       color: "",
       colorText: "",
+      container: "",
       ...options,
     };
     this.sessionId = readSessionId();
@@ -217,7 +225,21 @@ export class ChatWidget {
     this.panel.append(header, this.log, this.passi, this.info, this.annuncio, form, piede);
     this.root.append(this.panel, this.launcher);
     shadow.appendChild(this.root);
-    document.body.appendChild(this.host);
+
+    const contenitore = this.contenitore();
+    if (contenitore) {
+      this.incorporato = true;
+      this.host.setAttribute("style", `${HOST_STYLE};height: 100% !important`);
+      this.root.classList.add("kb-incorporato");
+      this.launcher.hidden = true;
+      this.panel.hidden = false;
+      // Una parte della pagina, non una finestra che si apre sopra.
+      this.panel.setAttribute("role", "region");
+      close.hidden = true;
+      contenitore.appendChild(this.host);
+    } else {
+      document.body.appendChild(this.host);
+    }
 
     this.colora(this.options.color, this.options.colorText);
     this.greeting = this.addMessage("assistant", this.options.greeting);
@@ -318,7 +340,37 @@ export class ChatWidget {
 
   // ---------- apertura e chiusura ----------
 
+  /** L'elemento della pagina che ospita la chat, se lo si e' chiesto e c'e'. */
+  private contenitore(selettore = this.options.container): HTMLElement | null {
+    if (!selettore) return null;
+    let trovato: Element | null = null;
+    try {
+      trovato = document.querySelector(selettore);
+    } catch {
+      // Un selettore scritto male non deve togliere la chat dal sito.
+    }
+    if (trovato instanceof HTMLElement) return trovato;
+    console.warn(`knobot: «${selettore}» non c'e' nella pagina, uso il pulsante in basso a destra`);
+    return null;
+  }
+
+  /**
+   * Un'applicazione che ridisegna le pagine (React, Vue) toglie l'elemento
+   * quando si cambia pagina e ne crea uno nuovo quando si torna: la chat ci
+   * rientra con la conversazione com'era.
+   */
+  ricolloca(selettore?: string): void {
+    if (!this.incorporato) return;
+    const contenitore = this.contenitore(selettore);
+    if (contenitore && this.host.parentElement !== contenitore) contenitore.appendChild(this.host);
+  }
+
   open(): void {
+    // Incorporata e' gia' aperta: aprirla vuol dire andare a scrivere.
+    if (this.incorporato) {
+      this.input.focus();
+      return;
+    }
     this.panel.hidden = false;
     this.launcher.hidden = true;
     this.launcher.setAttribute("aria-expanded", "true");
@@ -328,6 +380,7 @@ export class ChatWidget {
   }
 
   closePanel(): void {
+    if (this.incorporato) return;
     // Riaprendo si ritrova la conversazione, non la pagina Informazioni.
     if (!this.info.hidden) this.chiudiInfo(false);
     this.panel.hidden = true;
@@ -352,7 +405,8 @@ export class ChatWidget {
       else this.closePanel();
       return;
     }
-    if (event.key !== "Tab") return;
+    // Dentro la pagina il Tab deve poter uscire dalla chat.
+    if (event.key !== "Tab" || this.incorporato) return;
     const fuocabili = [...this.panel.querySelectorAll<HTMLElement>(
       "button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), a[href]",
     )].filter((n) => !n.closest("[hidden]") && n.getClientRects().length > 0);

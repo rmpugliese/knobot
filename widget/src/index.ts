@@ -16,7 +16,8 @@ let instance: ChatWidget | null = null;
 export function init(options: WidgetOptions): ChatWidget {
   if (!options.apiUrl) throw new Error("Knobot.init: apiUrl mancante");
   if (!options.token) throw new Error("Knobot.init: token mancante");
-  instance ??= new ChatWidget(options);
+  if (instance) instance.ricolloca(options.container);
+  else instance = new ChatWidget(options);
   return instance;
 }
 
@@ -39,6 +40,7 @@ function autoInit(): void {
       shape: data.shape,
       color: data.color,
       colorText: data.colorText,
+      container: data.container,
     });
   if (document.readyState === "loading") {
     document.addEventListener("DOMContentLoaded", start, { once: true });

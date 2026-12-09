@@ -499,4 +499,22 @@ textarea.kb-campo-input { resize: vertical; min-height: 90px; }
   background: var(--kb-surface-2); font-size: 14px;
 }
 @media (max-width: 480px) { .kb-campo-input { font-size: 16px; } }
+
+/* Incorporata in un elemento della pagina (data-container): la chat ne prende
+   tutto lo spazio e scorre con la pagina, senza galleggiare sopra. Se
+   l'elemento non ha un'altezza, ne tiene una minima per restare usabile. */
+.kb-root.kb-incorporato {
+  position: relative;
+  inset: auto;
+  z-index: auto;
+  height: 100%;
+}
+.kb-incorporato .kb-panel {
+  width: 100%;
+  max-width: none;
+  height: 100%;
+  min-height: 480px;
+  max-height: none;
+  box-shadow: none;
+}
 `;

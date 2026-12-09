@@ -63,10 +63,33 @@ pack. Per cambiarli su questo sito soltanto si aggiunge un attributo:
 | `data-color` | Il colore del pulsante, dell'intestazione e delle bolle di chi scrive, `#rrggbb` |
 | `data-color-text` | Il colore del testo sopra `data-color` |
 | `data-greeting` | Il saluto, al posto di quello del pack |
+| `data-container` | Dove disegnare la chat dentro la pagina, come selettore CSS (`#assistente`): niente pulsante, la chat riempie quell'elemento ed è sempre aperta |
 
 Se si cambia `data-color`, va scelto anche `data-color-text` con un
 contrasto di almeno 4,5:1: il controllo del pack verifica i colori del pack,
 non quelli scritti nella pagina.
+
+### La chat dentro una pagina
+
+Per una pagina dedicata all'assistente, invece del pulsante in basso a
+destra: un elemento con un'altezza, e lo script che lo nomina.
+
+```html
+<div id="assistente" style="height: 70vh"></div>
+<script
+  src="https://chatbot.example.org/widget/knobot.js"
+  data-api-url="https://chatbot.example.org"
+  data-token="knobot_esempio_..."
+  data-container="#assistente"
+  defer
+></script>
+```
+
+L'elemento deve esserci quando lo script parte: con `defer` basta che sia
+nella pagina. Se non c'è, il widget torna al pulsante in basso a destra. In
+un'applicazione che disegna le pagine da sé (React, Vue), si chiama
+`Knobot.init({ apiUrl, token, container: "#assistente" })` dopo che
+l'elemento è comparso.
 
 ## Dove incollarlo
 
