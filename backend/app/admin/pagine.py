@@ -368,14 +368,36 @@ def _pagina_widget(request: Request, utente: str, installazione: str = "", **dat
     pubblico = settings().backend_url_pubblico.rstrip("/")
     base = pubblico or qui
     snippet = init = None
+    codici = []
     if scelta is not None:
         snippet = (f'<script src="{base}/widget/knobot.js" data-api-url="{base}"\n'
                    f'        data-token="{scelta.token}" defer></script>')
+        codici = [
+            ("Il pulsante in basso a destra",
+             "Per un sito: si incolla nelle pagine, prima di </body>.",
+             snippet),
+            ("Dentro una pagina",
+             "Per una pagina dedicata all'assistente: la chat sta nel riquadro, "
+             "senza pulsante. Il riquadro deve avere un'altezza.",
+             f'<div id="assistente" style="height: 70vh"></div>\n'
+             f'<script src="{base}/widget/knobot.js" data-api-url="{base}"\n'
+             f'        data-token="{scelta.token}" data-container="#assistente" defer></script>'),
+            ("Dentro un'applicazione (React, Vue)",
+             "Quando la pagina si disegna da sé: lo script si carica una volta, "
+             "e Knobot.init si chiama dopo che il riquadro #assistente è comparso. "
+             "Tornando sulla pagina, la stessa chiamata sposta la chat nel riquadro nuovo.",
+             f'<script src="{base}/widget/knobot.js"></script>\n\n'
+             f'window.Knobot.init({{\n'
+             f'  apiUrl: "{base}",\n'
+             f'  token: "{scelta.token}",\n'
+             f'  container: "#assistente",\n'
+             f'}});'),
+        ]
         # Il widget di questa pagina parla con il backend da qui, non
         # dall'indirizzo pubblico: e' la stessa origine, e non serve altro.
         init = {"apiUrl": qui, "token": scelta.token}
     return pagina(request, "widget.html", utente=utente, installazioni=attive,
-                  scelta=scelta, base=base, pubblico=pubblico, snippet=snippet, init=init,
+                  scelta=scelta, base=base, pubblico=pubblico, codici=codici, init=init,
                   aspetto=il_pack.aspetto(_pack(request)), contrasto_minimo=CONTRASTO_MINIMO,
                   compilato=settings().widget_path.is_file(), **dati)
 

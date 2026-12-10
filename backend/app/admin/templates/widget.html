@@ -65,12 +65,16 @@ una pagina finta di sito con il widget sopra, per vederlo com'è su un sito vero
 {% if scelta %}
 <section class="riquadro" id="codice">
   <h2>Il codice per un sito</h2>
-  <p class="nota">Con l'installazione <strong>{{ scelta.name }}</strong>. Si incolla nelle pagine
-  del sito, prima di <code>&lt;/body&gt;</code>. Il sito deve essere fra le origini
+  <p class="nota">Con l'installazione <strong>{{ scelta.name }}</strong>, in tre versioni: se ne
+  sceglie una. Il sito deve essere fra le origini
   dell'installazione{% if scelta.origins %}: oggi sono {{ scelta.origins | join(", ") }}{% endif %}.</p>
-  <pre><code id="snippet">{{ snippet }}</code></pre>
-  <div class="azioni"><button type="button" class="secondario" id="copia">Copia</button>
-    <span class="nota" id="copiato" aria-live="polite"></span></div>
+  {% for titolo, quando, codice in codici %}
+  <h3>{{ titolo }}</h3>
+  <p class="nota">{{ quando }}</p>
+  <pre><code id="codice-{{ loop.index }}">{{ codice }}</code></pre>
+  <div class="azioni"><button type="button" class="secondario copia" data-codice="codice-{{ loop.index }}">Copia</button>
+    <span class="nota" aria-live="polite"></span></div>
+  {% endfor %}
 
   <form method="post" action="/admin/widget/indirizzo" class="modulo-server">
     <input type="hidden" name="installazione" value="{{ scelta.name }}">
@@ -106,13 +110,12 @@ una pagina finta di sito con il widget sopra, per vederlo com'è su un sito vero
   };
   f.addEventListener("input", aggiorna);
   aggiorna();
-  const copia = document.getElementById("copia");
-  if (copia) copia.addEventListener("click", async () => {
-    const testo = document.getElementById("snippet").textContent;
-    const esito = document.getElementById("copiato");
+  document.querySelectorAll("button.copia").forEach((copia) => copia.addEventListener("click", async () => {
+    const testo = document.getElementById(copia.dataset.codice).textContent;
+    const esito = copia.nextElementSibling;
     try { await navigator.clipboard.writeText(testo); esito.textContent = "Copiato."; }
     catch { esito.textContent = "Non riesco a copiare: selezionalo e copialo a mano."; }
-  });
+  }));
 })();
 </script>
 

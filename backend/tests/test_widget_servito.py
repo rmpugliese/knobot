@@ -65,6 +65,9 @@ def test_la_prova_del_widget_nel_cruscotto(con_widget, make_client, monkeypatch)
         # Il codice per un sito: lo script e l'installazione attiva, non quella spenta.
         assert "http://testserver/widget/knobot.js" in r.text
         assert f"data-token=&#34;{TOKEN}&#34;" in r.text  # nel <pre>, scritto come testo
+        # Le altre due versioni: dentro una pagina e dentro un'applicazione.
+        assert "data-container=&#34;#assistente&#34;" in r.text
+        assert f"token: &#34;{TOKEN}&#34;" in r.text
         assert "Revocata" not in r.text
         assert "/admin/widget/sito?installazione=Prova" in r.text
         # La pagina finta di sito: il widget sopra, servito dal backend.
