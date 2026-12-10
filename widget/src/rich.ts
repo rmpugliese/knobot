@@ -1,5 +1,5 @@
 /**
- * Rende leggibile la risposta: grassetto, elenchi, collegamenti cliccabili.
+ * Rende leggibile la risposta: grassetto, corsivo, elenchi, collegamenti cliccabili.
  *
  * È un markdown deliberatamente parziale. Sostiene ciò che il modello produce
  * davvero — contato sulle risposte dei casi di misura: grassetto, elenchi
@@ -17,7 +17,10 @@
 // scorrono in ordine di comparsa, così `**[testo](url)**` non spezza nessuno
 // dei due. Gli indirizzi nudi arrivano dai risultati del registro, copiati
 // com'erano: senza questo restavano testo da copiare a mano.
-const INLINE = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>()\[\]]+)/g;
+// Il corsivo viene per ultimo: `**` si prova prima, e un asterisco seguito o
+// preceduto da uno spazio non apre né chiude niente, così «5 * 3» resta com'è.
+// Il modello lo usa nelle sedi degli studi: «*Sedi*: Milano».
+const INLINE = /\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)|\*\*([^*\n]+)\*\*|(https?:\/\/[^\s<>()\[\]]+)|\*([^*\s](?:[^*\n]*[^*\s])?)\*/g;
 
 // La punteggiatura che chiude una frase non fa parte dell'indirizzo.
 const CODA = /[.,;:!?»"']+$/;
@@ -61,8 +64,12 @@ function inline(dove: HTMLElement, riga: string): void {
     if (match.index > ultimo) {
       dove.appendChild(document.createTextNode(riga.slice(ultimo, match.index)));
     }
-    const [intero, etichetta, url, grassetto, nudo] = match;
-    if (nudo !== undefined) {
+    const [intero, etichetta, url, grassetto, nudo, corsivo] = match;
+    if (corsivo !== undefined) {
+      const em = document.createElement("em");
+      inline(em, corsivo);
+      dove.appendChild(em);
+    } else if (nudo !== undefined) {
       const coda = nudo.match(CODA)?.[0] ?? "";
       const indirizzo = nudo.slice(0, nudo.length - coda.length);
       if (sicuro(indirizzo)) {
